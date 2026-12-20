@@ -4,6 +4,7 @@ import * as Result from 'effect/Result';
 import { readAppConfig } from '$lib/server/config.js';
 import { readCappedFormParams } from '$lib/server/form.js';
 import { saveSnapshot } from '$lib/server/reports.js';
+import { reportPath } from '$lib/social-copy.js';
 import { readWorkerEnv } from '$lib/server/env.js';
 import { checkScanRateLimits, extractClientIp } from '$lib/server/rate-limit.js';
 import { runServerResult } from '$lib/server/runtime.js';
@@ -179,7 +180,7 @@ export const actions: Actions = {
 		} catch {
 			return fail(503, { shareError: 'Could not save the scan. Please try again.' });
 		}
-		throw redirect(303, '/report/' + id);
+		throw redirect(303, reportPath(id));
 	},
 	scan: async ({ request, url, getClientAddress }) => {
 		const config = readAppConfig();

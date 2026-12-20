@@ -12,18 +12,18 @@
 		report,
 		query,
 		cacheInfo,
-		shared = false
+		shareUrl
 	}: {
 		report: ScanReport;
 		query?: ScanQuery;
 		cacheInfo?: ScanCacheMeta | null;
-		shared?: boolean;
+		shareUrl?: string;
 	} = $props();
 </script>
 
 <div class="mt-6 grid grid-cols-1 gap-8 sm:mt-8 lg:grid-cols-[296px_minmax(0,1fr)] lg:gap-12">
 	<aside class="min-w-0 lg:sticky lg:top-6 lg:self-start">
-		<ScoreSummary {report} {query} {cacheInfo} {shared} />
+		<ScoreSummary {report} {query} {cacheInfo} {shareUrl} />
 	</aside>
 
 	<div class="min-w-0 space-y-12">

@@ -157,7 +157,7 @@ describe('shared results', () => {
 	it('saves only the cached report and renders a PNG after the scan cache is cleared', async () => {
 		await expect(share()).rejects.toMatchObject({
 			status: 303,
-			location: expect.stringMatching(/^\/report\/[a-f0-9-]{36}$/)
+			location: expect.stringMatching(/^\/report\/[a-f0-9-]{36}\?v=\d+$/)
 		});
 		expect(store.size).toBe(1);
 		const id = Array.from(store.keys())[0]?.slice(7) ?? '';

@@ -1,5 +1,16 @@
 import type { ScanReport } from '@isitsafeguarded/core';
 
+// Bump when the card changes. X caches both the shared URL and its image.
+const previewVersion = '4';
+
+export function reportPath(id: string) {
+	return '/report/' + id + '?v=' + previewVersion;
+}
+
+export function socialImagePath(id?: string) {
+	return '/social.png?v=' + previewVersion + (id ? '&id=' + id : '');
+}
+
 export const scanDescription =
 	'Scan a website to see if it blocks Anthropic bots and puts Claude first in its setup guides.';
 

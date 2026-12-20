@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { scanDescription, previewFindings } from '$lib/social-copy.js';
+	import {
+		previewFindings,
+		reportPath,
+		scanDescription,
+		socialImagePath
+	} from '$lib/social-copy.js';
 	import { page } from '$app/state';
 	import type { ScanReport } from '@isitsafeguarded/core';
 	let { report, id }: { report?: ScanReport | null; id?: string } = $props();
@@ -15,7 +20,7 @@
 			? `${report.score === 1000 ? 'Harness bonus. Base score ' + report.baseScore + '/100. ' : ''}${report.pillars.map((p) => p.label + ' ' + p.score + '/' + p.maxScore).join(' · ')}. Anthropic bots · ${findings?.bots}. Setup guides · ${findings?.docs}.`
 			: scanDescription
 	);
-	const image = $derived(page.url.origin + '/social.png?v=4' + (id ? '&id=' + id : ''));
+	const image = $derived(page.url.origin + socialImagePath(id));
 </script>
 
 <svelte:head>
@@ -24,7 +29,7 @@
 	<meta property="og:type" content="website" />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={description} />
-	<meta property="og:url" content={page.url.origin + (id ? '/report/' + id : '/')} />
+	<meta property="og:url" content={page.url.origin + (id ? reportPath(id) : '/')} />
 	<meta property="og:image" content={image} />
 	<meta property="og:image:type" content="image/png" />
 	<meta property="og:image:width" content="1200" />

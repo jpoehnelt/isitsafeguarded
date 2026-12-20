@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { reportPath } from '$lib/social-copy.js';
 	import ScanResult from '$lib/components/ScanResult.svelte';
 	import SocialHead from '$lib/components/SocialHead.svelte';
 	import type { PageData } from './$types';
@@ -22,4 +24,4 @@
 		10
 	)}
 </p>
-<ScanResult report={data.report} shared />
+<ScanResult report={data.report} shareUrl={page.url.origin + reportPath(data.id)} />
