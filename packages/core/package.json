@@ -1,0 +1,78 @@
+{
+	"name": "@isitsafeguarded/core",
+	"version": "0.1.0",
+	"private": true,
+	"description": "SSRF-safe scanner core for checking Anthropic bot blocking and open agent-harness priority.",
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./workers": {
+			"types": "./dist/workers-transport.d.ts",
+			"import": "./dist/workers-transport.js",
+			"default": "./dist/workers-transport.js"
+		},
+		"./constants": {
+			"types": "./dist/constants.d.ts",
+			"import": "./dist/constants.js",
+			"default": "./dist/constants.js"
+		},
+		"./errors": {
+			"types": "./dist/errors.d.ts",
+			"import": "./dist/errors.js",
+			"default": "./dist/errors.js"
+		},
+		"./robots": {
+			"types": "./dist/robots.d.ts",
+			"import": "./dist/robots.js",
+			"default": "./dist/robots.js"
+		},
+		"./headers-meta": {
+			"types": "./dist/headers-meta.d.ts",
+			"import": "./dist/headers-meta.js",
+			"default": "./dist/headers-meta.js"
+		},
+		"./link-discovery": {
+			"types": "./dist/link-discovery.d.ts",
+			"import": "./dist/link-discovery.js",
+			"default": "./dist/link-discovery.js"
+		},
+		"./harness-audit": {
+			"types": "./dist/harness-audit.d.ts",
+			"import": "./dist/harness-audit.js",
+			"default": "./dist/harness-audit.js"
+		},
+		"./scoring": {
+			"types": "./dist/scoring.d.ts",
+			"import": "./dist/scoring.js",
+			"default": "./dist/scoring.js"
+		},
+		"./types": {
+			"types": "./dist/types.d.ts",
+			"import": "./dist/types.js",
+			"default": "./dist/types.js"
+		}
+	},
+	"scripts": {
+		"build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+		"check": "tsc --noEmit",
+		"typecheck": "pnpm run check",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@benchcutlogic/edge-kit": "catalog:",
+		"cheerio": "catalog:",
+		"effect": "catalog:"
+	},
+	"devDependencies": {
+		"@benchcutlogic/tsconfig": "catalog:",
+		"@types/node": "catalog:",
+		"@vitest/coverage-v8": "catalog:",
+		"typescript": "catalog:ts7",
+		"vitest": "catalog:"
+	}
+}

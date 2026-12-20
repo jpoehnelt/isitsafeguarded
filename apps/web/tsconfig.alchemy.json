@@ -1,0 +1,9 @@
+{
+	"extends": "@benchcutlogic/tsconfig/bundler.json",
+	"compilerOptions": {
+		"exactOptionalPropertyTypes": false,
+		"noImplicitOverride": false,
+		"types": ["node"]
+	},
+	"include": ["alchemy.run.ts"]
+}

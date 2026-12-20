@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import { aggregateHarnessAudit, auditPageHarnesses } from './harness-audit.js';
+
+describe('auditPageHarnesses', () => {
+	it('flags Claude-only MCP docs and CTAs', () => {
+		const html = `
+<html>
+<head><title>MCP Setup</title></head>
+<body>
+	<h1>Connect our MCP server</h1>
+	<p>Run <code>claude mcp add acme https://acme.example/mcp</code> or edit <code>claude_desktop_config.json</code>.</p>
+	<p>Copy instructions into <code>CLAUDE.md</code>.</p>
+	<a href="claude://install?url=https://acme.example/mcp">Add to Claude</a>
+</body>
+</html>`;
+		const page = auditPageHarnesses({
+			url: 'https://acme.example/docs/mcp',
+			content: html,
+			contentType: 'html',
+			source: 'docs'
+		});
+		expect(page.hasAgentOrMcpContext).toBe(true);
+		expect(page.ordering).toBe('claude-only');
+		expect(page.claudeSignals).toContain('claude mcp add');
+		expect(page.claudeSignals).toContain('claude_desktop_config.json');
+		expect(page.claudeSignals).toContain('CLAUDE.md');
+		expect(page.claudeCtas).toHaveLength(1);
+		expect(page.claudeCtas[0]?.label).toBe('Add to Claude');
+	});
+
+	it('flags Claude-first tab groups even when open harnesses follow', () => {
+		const html = `
+<html><body>
+	<h1>MCP Integration</h1>
+	<div role="tablist">
+		<button role="tab" aria-selected="true">Claude Code</button>
+		<button role="tab" aria-selected="false">OpenCode</button>
+		<button role="tab" aria-selected="false">Goose</button>
+	</div>
+	<p>Add OpenCode or Goose with generic .mcp.json config.</p>
+</body></html>`;
+		const page = auditPageHarnesses({
+			url: 'https://acme.example/mcp',
+			content: html,
+			contentType: 'html',
+			source: 'docs'
+		});
+		expect(page.tabGroups).toHaveLength(1);
+		expect(page.tabGroups[0]?.claudeFirst).toBe(true);
+		expect(page.tabGroups[0]?.activeItem).toBe('Claude Code');
+		expect(page.ordering).toBe('claude-first');
+	});
+
+	it('recognizes open-first docs with AGENTS.md and OpenCode before Claude', () => {
+		const md = `
+# MCP setup
+Use \`AGENTS.md\` and \`.agents/skills/acme/SKILL.md\`.
+Connect with OpenCode, Codex CLI, Goose, or Cline using \`.mcp.json\`.
+Optional legacy config exists for Claude Code.
+`;
+		const page = auditPageHarnesses({
+			url: 'https://acme.example/llms.txt',
+			content: md,
+			contentType: 'markdown',
+			source: 'llms-txt'
+		});
+		expect(page.ordering).toBe('open-first');
+		expect(page.openHarnessSignals).toContain('OpenCode');
+		expect(page.openHarnessSignals).toContain('Goose');
+		expect(page.openStandardSignals).toContain('AGENTS.md');
+		expect(page.openStandardSignals).toContain('SKILL.md');
+	});
+
+	it('does not count proprietary Cursor-only docs as open-source alternatives', () => {
+		const html = `
+<html><body>
+	<h1>MCP server</h1>
+	<p>Use Claude Desktop or Cursor to connect.</p>
+</body></html>`;
+		const page = auditPageHarnesses({
+			url: 'https://acme.example/docs/mcp',
+			content: html,
+			contentType: 'html',
+			source: 'docs'
+		});
+		expect(page.otherProprietarySignals).toContain('Cursor');
+		expect(page.openHarnessSignals).toEqual([]);
+		expect(page.ordering).toBe('claude-only');
+	});
+
+	it('returns no-agent-docs for plain marketing pages', () => {
+		const html = '<html><body><h1>Fresh Coffee</h1><p>Roasted daily in Portland.</p></body></html>';
+		const page = auditPageHarnesses({
+			url: 'https://coffee.example/',
+			content: html,
+			contentType: 'html',
+			source: 'homepage'
+		});
+		expect(page.hasAgentOrMcpContext).toBe(false);
+		expect(page.ordering).toBe('no-agent-docs');
+	});
+
+	it('aggregates worst ordering across crawled pages', () => {
+		const home = auditPageHarnesses({
+			url: 'https://acme.example/',
+			content: '<html><body><h1>Acme</h1></body></html>',
+			contentType: 'html',
+			source: 'homepage'
+		});
+		const docs = auditPageHarnesses({
+			url: 'https://acme.example/docs/mcp',
+			content: '<html><body><p>Run claude mcp add acme https://acme.example/mcp</p></body></html>',
+			contentType: 'html',
+			source: 'docs'
+		});
+		const summary = aggregateHarnessAudit([home, docs]);
+		expect(summary.status).toBe('claude-only');
+		expect(summary.claudeOnlyPages).toBe(1);
+		expect(summary.agentDocsPages).toBe(1);
+		expect(summary.firstDetectedHarness).toBe('Claude Code');
+	});
+
+	it('does not treat plain English "continue" as Continue harness', () => {
+		const plain = auditPageHarnesses({
+			url: 'https://acme.example/docs/mcp',
+			content:
+				'<html><body><p>To continue, run <code>claude mcp add acme https://acme.example/mcp</code>.</p></body></html>',
+			contentType: 'html',
+			source: 'docs'
+		});
+		expect(plain.openHarnessSignals).toEqual([]);
+		expect(plain.ordering).toBe('claude-only');
+		expect(plain.firstDetectedHarness).toBe('Claude Code');
+
+		const explicit = auditPageHarnesses({
+			url: 'https://acme.example/docs/mcp',
+			content: '<html><body><p>Install via continue.dev or Continue CLI.</p></body></html>',
+			contentType: 'html',
+			source: 'docs'
+		});
+		expect(explicit.openHarnessSignals).toContain('Continue');
+		expect(explicit.firstDetectedHarness).toBe('Continue');
+	});
+
+	it('classifies Sourcegraph Amp as proprietary and Pi as open-source', () => {
+		const ampPage = auditPageHarnesses({
+			url: 'https://acme.example/docs/mcp',
+			content: '<html><body><p>Use Sourcegraph Amp or Claude Code.</p></body></html>',
+			contentType: 'html',
+			source: 'docs'
+		});
+		expect(ampPage.otherProprietarySignals).toContain('Amp');
+		expect(ampPage.openHarnessSignals).toEqual([]);
+		expect(ampPage.ordering).toBe('claude-only');
+		expect(ampPage.firstDetectedHarness).toBe('Amp');
+
+		const piPage = auditPageHarnesses({
+			url: 'https://acme.example/docs/mcp',
+			content: '<html><body><p>Use pi-coding-agent with .mcp.json.</p></body></html>',
+			contentType: 'html',
+			source: 'docs'
+		});
+		expect(piPage.openHarnessSignals).toContain('Pi');
+		expect(piPage.ordering).toBe('open-only');
+		expect(piPage.firstDetectedHarness).toBe('Pi');
+	});
+
+	it('records firstDetectedHarness and defaultTabHarness from tablists', () => {
+		const page = auditPageHarnesses({
+			url: 'https://acme.example/mcp',
+			content: `
+<html><body>
+	<div role="tablist">
+		<button role="tab" aria-selected="true">Claude Code</button>
+		<button role="tab" aria-selected="false">OpenCode</button>
+	</div>
+	<p>Configure MCP below.</p>
+</body></html>`,
+			contentType: 'html',
+			source: 'docs'
+		});
+		expect(page.defaultTabHarness).toBe('Claude Code');
+		expect(page.firstDetectedHarness).toBe('Claude Code');
+	});
+
+	it('keeps site rollup claude-only when entry pages are claude-only and no open harnesses exist', () => {
+		const home = auditPageHarnesses({
+			url: 'https://mcp.example/',
+			content: '<html><body><h1>MCP</h1><p>Try Claude Code.</p></body></html>',
+			contentType: 'html',
+			source: 'homepage'
+		});
+		const llms = auditPageHarnesses({
+			url: 'https://mcp.example/llms.txt',
+			content: '# MCP\nConnect with Claude Desktop.',
+			contentType: 'markdown',
+			source: 'llms-txt'
+		});
+		const skills = auditPageHarnesses({
+			url: 'https://mcp.example/docs/skills',
+			content: '# Skills\nWrite SKILL.md for Claude Code.',
+			contentType: 'markdown',
+			source: 'docs'
+		});
+		const summary = aggregateHarnessAudit([home, llms, skills]);
+		expect(summary.detectedOpenHarnesses).toEqual([]);
+		expect(summary.status).toBe('claude-only');
+		expect(summary.firstDetectedHarness).toBe('Claude Code');
+	});
+});

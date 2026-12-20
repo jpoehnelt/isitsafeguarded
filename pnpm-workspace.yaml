@@ -1,0 +1,50 @@
+packages:
+  - packages/core
+  - apps/cli
+  - apps/web
+
+catalog:
+  '@alchemy.run/cloudflare': 2.0.0-beta.88
+  '@benchcutlogic/alchemy-kit': 0.3.1
+  '@benchcutlogic/edge-kit': 0.3.1
+  '@benchcutlogic/effect-kit': 1.0.0
+  '@benchcutlogic/oxlint-config': 0.2.2
+  '@benchcutlogic/tsconfig': 0.2.0
+  '@benchcutlogic/ui': 2.2.0
+  '@cloudflare/workers-types': 5.20261209.1
+  '@fontsource-variable/geist': ^5.3.1
+  '@fontsource/jetbrains-mono': ^5.3.1
+  '@lucide/svelte': ^1.90.0
+  '@sveltejs/adapter-cloudflare': ^10.0.0
+  '@sveltejs/kit': ^3.5.2
+  '@sveltejs/vite-plugin-svelte': ^7.3.3
+  '@tailwindcss/vite': ^4.3.5
+  '@types/node': ^24.13.0
+  '@typescript/native': npm:typescript@^7.0.2
+  '@vitest/coverage-v8': ^5.1.2
+  alchemy: 2.0.0-beta.88
+  cheerio: 1.2.0
+  effect: 4.2.1
+  esbuild: 0.28.2
+  oxfmt: ^0.80.0
+  oxlint: 1.97.0
+  oxlint-tsgolint: 7.0.2009
+  svelte: ^5.60.2
+  svelte-check: ^4.7.9
+  tailwindcss: ^4.3.5
+  typescript: ^6.0.3
+  vite: ^8.4.2
+  vitest: ^5.1.2
+
+catalogs:
+  ts7:
+    typescript: ^7.0.2
+
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+
+overrides:
+  effect: 4.2.1
+  alchemy: 2.0.0-beta.88
+  '@alchemy.run/cloudflare': 2.0.0-beta.88

@@ -1,0 +1,59 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import 'tailwindcss';
+@import '@benchcutlogic/ui/styles.css';
+@source '../node_modules/@benchcutlogic/ui/dist';
+
+@theme {
+	--font-sans: 'Geist Variable', system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
+	--tracking-tight: -0.015em;
+}
+
+@layer base {
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+		font-variant-numeric: tabular-nums;
+	}
+	:where(code, kbd, pre) {
+		font-family: var(--font-mono);
+	}
+}
+
+:root {
+	--radius: 0.375rem;
+	--background: #f8f9fa;
+	--foreground: #111418;
+	--card: #ffffff;
+	--muted: #eef1f3;
+	--muted-foreground: #475563;
+	--primary: #0f4c5c;
+	--primary-foreground: #ffffff;
+	--accent: #e3f0f3;
+	--border: #d9dfe3;
+	--input: #b8c2c8;
+	--success: #116d46;
+	--destructive: #a9202e;
+	--warning: #8c4f00;
+	--info: #19599c;
+}
+
+.dark {
+	color-scheme: dark;
+	--background: #101214;
+	--foreground: #f4f6f8;
+	--card: #16191d;
+	--muted: #1f242b;
+	--muted-foreground: #adb7c2;
+	--primary: #57c4d6;
+	--primary-foreground: #0d1417;
+	--accent: #182b30;
+	--border: rgb(255 255 255 / 12%);
+	--input: rgb(255 255 255 / 24%);
+	--success: #63db97;
+	--destructive: #ff7979;
+	--warning: #ffc064;
+	--info: #82baff;
+}

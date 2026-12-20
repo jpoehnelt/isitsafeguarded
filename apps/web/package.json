@@ -1,0 +1,47 @@
+{
+	"name": "@isitsafeguarded/web",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Cloudflare Workers web app for isitsafeguarded.com.",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev --host 127.0.0.1 --port 4182",
+		"build": "vite build",
+		"preview": "vite preview --host 127.0.0.1 --port 4182",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.alchemy.json --noEmit",
+		"typecheck": "pnpm run check",
+		"test": "vitest run",
+		"plan": "pnpm run build && alchemy plan --config alchemy.run.ts --stage prod",
+		"deploy": "pnpm run build && alchemy deploy --config alchemy.run.ts --stage prod"
+	},
+	"dependencies": {
+		"@benchcutlogic/edge-kit": "catalog:",
+		"@benchcutlogic/effect-kit": "catalog:",
+		"@benchcutlogic/ui": "catalog:",
+		"@fontsource-variable/geist": "catalog:",
+		"@fontsource/jetbrains-mono": "catalog:",
+		"@isitsafeguarded/core": "workspace:*",
+		"@lucide/svelte": "catalog:",
+		"@tailwindcss/vite": "catalog:",
+		"effect": "catalog:",
+		"tailwindcss": "catalog:"
+	},
+	"devDependencies": {
+		"@alchemy.run/cloudflare": "catalog:",
+		"@benchcutlogic/alchemy-kit": "catalog:",
+		"@benchcutlogic/tsconfig": "catalog:",
+		"@cloudflare/workers-types": "catalog:",
+		"@sveltejs/adapter-cloudflare": "catalog:",
+		"@sveltejs/kit": "catalog:",
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"@types/node": "catalog:",
+		"@typescript/native": "catalog:",
+		"@vitest/coverage-v8": "catalog:",
+		"alchemy": "catalog:",
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	}
+}

@@ -1,0 +1,23 @@
+{
+	"name": "isitsafeguarded",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "pnpm --filter @isitsafeguarded/core build && pnpm --filter @isitsafeguarded/cli build && pnpm --filter @isitsafeguarded/web build",
+		"check": "pnpm -r check",
+		"test": "pnpm -r test",
+		"lint": "oxlint --config .oxlintrc.json packages apps",
+		"format": "oxfmt -c oxfmt.config.ts",
+		"format:check": "oxfmt -c oxfmt.config.ts --check",
+		"dev": "pnpm --filter @isitsafeguarded/web dev",
+		"plan": "pnpm --filter @isitsafeguarded/web plan",
+		"deploy": "pnpm --filter @isitsafeguarded/web deploy"
+	},
+	"devDependencies": {
+		"@benchcutlogic/oxlint-config": "catalog:",
+		"oxfmt": "catalog:",
+		"oxlint": "catalog:",
+		"oxlint-tsgolint": "catalog:"
+	},
+	"packageManager": "pnpm@10.30.1"
+}

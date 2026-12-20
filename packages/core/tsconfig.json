@@ -1,0 +1,19 @@
+{
+	"extends": "@benchcutlogic/tsconfig/nodenext.json",
+	"compilerOptions": {
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"exactOptionalPropertyTypes": false,
+		"noImplicitOverride": false,
+		"declaration": true,
+		"declarationMap": true,
+		"sourceMap": true,
+		"esModuleInterop": true,
+		"forceConsistentCasingInFileNames": true,
+		"resolveJsonModule": true,
+		"types": ["node"],
+		"rootDir": "src",
+		"outDir": "dist",
+		"noEmit": true
+	},
+	"include": ["src"]
+}

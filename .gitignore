@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.svelte-kit/
+.cloudflare/
+.wrangler/
+.alchemy/
+coverage/
+.env
+.env.*
+!.env.example
+.dev.vars
+.DS_Store
+*.log

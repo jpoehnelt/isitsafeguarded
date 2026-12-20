@@ -1,0 +1,28 @@
+{
+	"name": "@isitsafeguarded/cli",
+	"version": "0.1.0",
+	"private": true,
+	"description": "CLI scanner for checking Anthropic bot blocking and open agent-harness priority.",
+	"bin": {
+		"isitsafeguarded": "./dist/isitsafeguarded.mjs"
+	},
+	"type": "module",
+	"scripts": {
+		"build": "node scripts/build.mjs",
+		"check": "tsc -p tsconfig.json --noEmit",
+		"typecheck": "pnpm run check",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@isitsafeguarded/core": "workspace:*",
+		"effect": "catalog:"
+	},
+	"devDependencies": {
+		"@benchcutlogic/tsconfig": "catalog:",
+		"@types/node": "catalog:",
+		"@vitest/coverage-v8": "catalog:",
+		"esbuild": "catalog:",
+		"typescript": "catalog:ts7",
+		"vitest": "catalog:"
+	}
+}
