@@ -10,7 +10,7 @@ const edgeHandle = createEdgeSecurityHandle({
 		permissionsPolicy: 'camera=(), microphone=(), geolocation=()'
 	},
 	methodRules: [
-		{ pattern: '/', methods: ['GET'] },
+		{ pattern: '/', methods: ['GET', 'POST'] },
 		{ pattern: '/api/scan', methods: ['GET', 'POST'] },
 		{ pattern: '/healthz', methods: ['GET'] },
 		{ pattern: '/robots.txt', methods: ['GET'] }

@@ -6,7 +6,8 @@ export default defineConfig({
 	plugins: [svelte()],
 	resolve: {
 		alias: {
-			$lib: resolve('./src/lib')
+			$lib: resolve('./src/lib'),
+			'cloudflare:workers': resolve('./src/lib/server/testing/cloudflare-workers-mock.ts')
 		}
 	},
 	test: {

@@ -44,13 +44,31 @@ describe('hooks.server', () => {
 		expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
 	});
 
-	it('rejects cross-origin POSTs on non-exempt routes', async () => {
-		const res = await handle({
+	it('allows same-origin POST on / and blocks cross-origin POSTs on /', async () => {
+		const blocked = await handle({
 			event: makeEvent('https://scanner.example/', 'POST', {
 				origin: 'https://evil.example'
 			}) as never,
 			resolve: async () => new Response('should not run')
 		});
-		expect([403, 405]).toContain(res.status);
+		expect(blocked.status).toBe(403);
+
+		const allowed = await handle({
+			event: makeEvent('https://scanner.example/', 'POST', {
+				origin: 'https://scanner.example'
+			}) as never,
+			resolve: async () => new Response('ok', { status: 200 })
+		});
+		expect(allowed.status).toBe(200);
+	});
+
+	it('rejects DELETE on / with 405 listing GET and POST', async () => {
+		const res = await handle({
+			event: makeEvent('https://scanner.example/', 'DELETE') as never,
+			resolve: async () => new Response('should not run')
+		});
+		expect(res.status).toBe(405);
+		expect(res.headers.get('allow')).toContain('GET');
+		expect(res.headers.get('allow')).toContain('POST');
 	});
 });

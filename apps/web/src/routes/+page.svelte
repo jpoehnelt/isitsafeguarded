@@ -9,13 +9,27 @@
 	import HarnessComparison from '$lib/components/HarnessComparison.svelte';
 	import RemediationPanel from '$lib/components/RemediationPanel.svelte';
 	import ScoreSummary from '$lib/components/ScoreSummary.svelte';
-	import type { PageData } from './$types';
+	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
+	import type { ActionData, PageData } from './$types';
 
-	let { data }: { data: PageData } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	const isScanning = $derived(navigating.to !== null);
+	let isSubmitting = $state(false);
 
-	const curlExample = 'curl "https://isitsafeguarded.com/api/scan?url=https://example.com"';
+	$effect(() => {
+		const reset = () => {
+			isSubmitting = false;
+		};
+		window.addEventListener('pageshow', reset);
+		return () => window.removeEventListener('pageshow', reset);
+	});
+
+	const activeQuery = $derived(form?.query ?? data.query);
+	const activeError = $derived(form?.error ?? data.error);
+	const isBusy = $derived(isSubmitting || navigating.to !== null);
+
+	const curlExample =
+		'curl -X POST "https://isitsafeguarded.com/api/scan" -H "content-type: application/json" -d \'{"url":"https://example.com"}\'';
 	const cliExample = 'isitsafeguarded https://example.com --json';
 </script>
 
@@ -34,8 +48,12 @@
 </section>
 
 <form
-	method="GET"
-	action="/"
+	id="scan-form"
+	method="POST"
+	action="?/scan"
+	onsubmit={() => {
+		isSubmitting = true;
+	}}
 	class="mt-6 rounded-lg border border-border bg-card p-4 shadow-xs sm:p-5"
 >
 	<div class="flex flex-col gap-2.5 sm:flex-row">
@@ -46,12 +64,12 @@
 			type="text"
 			inputmode="url"
 			required
-			value={data.query.url}
+			value={activeQuery.url}
 			placeholder="https://example.com"
 			class="h-10 flex-1 bg-background font-mono text-sm"
 		/>
-		<Button type="submit" size="xl" loading={isScanning} class="shrink-0">
-			{isScanning ? 'Scanning' : 'Scan site'}
+		<Button type="submit" size="xl" loading={isBusy} class="shrink-0">
+			{isBusy ? 'Scanning' : 'Scan site'}
 		</Button>
 	</div>
 
@@ -65,7 +83,7 @@
 					type="checkbox"
 					name="probes"
 					value="1"
-					checked={data.query.includeProbes}
+					checked={activeQuery.includeProbes}
 					class="accent-primary"
 				/>
 				Live Claude User-Agent probes
@@ -76,10 +94,10 @@
 					type="checkbox"
 					name="crawl"
 					value="1"
-					checked={data.query.includeCrawl}
+					checked={activeQuery.includeCrawl}
 					class="accent-primary"
 				/>
-				Shallow docs and MCP crawl (up to {data.query.maxPages} pages)
+				Shallow docs and MCP crawl (up to {activeQuery.maxPages} pages)
 			</label>
 		</div>
 
@@ -100,24 +118,45 @@
 			</a>
 		</div>
 	</div>
+
+	<TurnstileWidget siteKey={data.turnstileSiteKey} />
 </form>
 
-{#if data.error}
+{#if activeError}
 	<section
 		class="mt-6 flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm"
 		role="alert"
 	>
 		<CircleAlert class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
 		<div class="min-w-0 space-y-1">
-			<div class="font-medium text-destructive">Scan failed ({data.error.status})</div>
-			<p class="text-xs text-foreground">{data.error.message}</p>
+			<div class="font-medium text-destructive">Scan failed ({activeError.status})</div>
+			<p class="text-xs text-foreground">{activeError.message}</p>
 		</div>
+	</section>
+{/if}
+
+{#if data.pendingScan && !data.report && !activeError}
+	<section
+		class="mt-6 flex flex-col gap-4 rounded-lg border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
+		aria-labelledby="pending-scan-heading"
+	>
+		<div class="min-w-0 space-y-1">
+			<h2 id="pending-scan-heading" class="text-sm font-semibold">No cached report yet</h2>
+			<p class="text-xs leading-relaxed text-muted-foreground">
+				No recent scan is cached for <code class="break-all">{data.pendingScan.canonicalUrl}</code>.
+				GET links serve cached results only so crawlers and link previews cannot trigger outbound
+				scans.
+			</p>
+		</div>
+		<Button type="submit" form="scan-form" size="lg" loading={isBusy} class="shrink-0">
+			{isBusy ? 'Scanning' : 'Run live scan'}
+		</Button>
 	</section>
 {/if}
 
 {#if data.report}
 	<div class="mt-8 space-y-8">
-		<ScoreSummary report={data.report} />
+		<ScoreSummary report={data.report} query={activeQuery} cacheInfo={data.cache} />
 		<ChecksList report={data.report} />
 		<BotMatrix report={data.report} />
 		<HarnessComparison report={data.report} />
@@ -141,7 +180,7 @@
 			</section>
 		{/if}
 	</div>
-{:else if !data.error}
+{:else if !activeError && !data.pendingScan}
 	<div class="mt-10 space-y-8">
 		<section id="rubric" aria-labelledby="rubric-heading" class="scroll-mt-6 space-y-3">
 			<h2 id="rubric-heading" class="text-base font-semibold tracking-tight">Scoring rubric</h2>

@@ -1,12 +1,26 @@
 <script lang="ts">
 	import { Badge } from '@benchcutlogic/ui/badge';
-	import { buttonVariants } from '@benchcutlogic/ui/button';
+	import { Button, buttonVariants } from '@benchcutlogic/ui/button';
 	import { CopyButton } from '@benchcutlogic/ui/copy-button';
 	import type { ScanReport } from '@isitsafeguarded/core';
 	import Braces from '@lucide/svelte/icons/braces';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import type { ScanCacheMeta } from '$lib/server/scan.js';
 
-	let { report }: { report: ScanReport } = $props();
+	let {
+		report,
+		query,
+		cacheInfo = null
+	}: {
+		report: ScanReport;
+		query?: {
+			readonly url: string;
+			readonly includeProbes: boolean;
+			readonly includeCrawl: boolean;
+			readonly maxPages: number;
+		};
+		cacheInfo?: ScanCacheMeta | null;
+	} = $props();
 
 	const verdictVariant = $derived(
 		report.verdict === 'safeguarded'
@@ -32,7 +46,21 @@
 				: 'Exposed'
 	);
 
-	const jsonUrl = $derived(`/api/scan?url=${encodeURIComponent(report.finalUrl)}`);
+	const jsonUrl = $derived.by(() => {
+		const params = new URLSearchParams();
+		params.set('url', query?.url || report.finalUrl);
+		if (query && !query.includeProbes) params.set('probes', '0');
+		if (query && !query.includeCrawl) params.set('crawl', '0');
+		if (query) params.set('maxPages', String(query.maxPages));
+		return `/api/scan?${params.toString()}`;
+	});
+
+	const cachedAtLabel = $derived.by(() => {
+		if (!cacheInfo?.hit) return null;
+		const parsed = new Date(cacheInfo.cachedAt);
+		if (Number.isNaN(parsed.getTime())) return cacheInfo.cachedAt;
+		return parsed.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+	});
 
 	function pillarBarClass(score: number, maxScore: number): string {
 		if (maxScore <= 0) return 'bg-muted-foreground';
@@ -72,6 +100,10 @@
 			<p class="text-xs text-muted-foreground">
 				Scanned {report.crawledUrls.length} page{report.crawledUrls.length === 1 ? '' : 's'} in
 				<span class="font-mono text-foreground">{report.durationMs} ms</span>
+				{#if cachedAtLabel}
+					<span aria-hidden="true"> · </span>
+					<span>Cached {cachedAtLabel}</span>
+				{/if}
 			</p>
 		</div>
 
@@ -85,7 +117,19 @@
 				<div class="mt-1.5 text-xs font-medium text-muted-foreground">Grade {report.grade}</div>
 			</div>
 
-			<div class="flex items-center gap-2">
+			<div class="flex flex-wrap items-center justify-end gap-2">
+				{#if cacheInfo?.hit}
+					<Button
+						type="submit"
+						form="scan-form"
+						name="refresh"
+						value="1"
+						size="sm"
+						variant="secondary"
+					>
+						Rescan
+					</Button>
+				{/if}
 				<CopyButton
 					value={() => (typeof window !== 'undefined' ? window.location.href : report.finalUrl)}
 					label="Copy link"
