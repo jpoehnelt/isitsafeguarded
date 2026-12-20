@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { SAFE_FIXTURE_REPORT as report } from './server/fixtures.js';
-import { previewFindings, scanDescription } from './social-copy.js';
+import { previewFindings, reportPath, scanDescription, socialImagePath } from './social-copy.js';
 
 describe('social previews', () => {
+	it('shares the same preview version on report links and images', () => {
+		const id = '12345678-1234-4321-8765-123456789abc';
+		const path = reportPath(id);
+		expect(path).toMatch(/^\/report\/[a-f0-9-]{36}\?v=\d+$/);
+		const version = new URL(path, 'https://scanner.example').searchParams.get('v');
+		expect(socialImagePath()).toBe('/social.png?v=' + version);
+		expect(socialImagePath(id)).toBe('/social.png?v=' + version + '&id=' + id);
+	});
 	it('names the two checks and reports the scan findings', () => {
 		expect(scanDescription).toContain('blocks Anthropic bots');
 		expect(scanDescription).toContain('Claude first');

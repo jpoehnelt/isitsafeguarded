@@ -8,7 +8,7 @@
 	let {
 		report,
 		query,
-		shared = false,
+		shareUrl,
 		cacheInfo = null
 	}: {
 		report: ScanReport;
@@ -18,7 +18,7 @@
 			readonly includeCrawl: boolean;
 			readonly maxPages: number;
 		};
-		shared?: boolean;
+		shareUrl?: string;
 		cacheInfo?: ScanCacheMeta | null;
 	} = $props();
 
@@ -33,7 +33,7 @@
 		try {
 			await navigator.share({
 				title: document.title,
-				url: window.location.origin + window.location.pathname
+				url: shareUrl
 			});
 		} catch (error) {
 			if (!(error instanceof DOMException && error.name === 'AbortError')) shareFailed = true;
@@ -130,13 +130,8 @@
 	</div>
 
 	<div class="mt-4 flex flex-wrap gap-2">
-		{#if shared}
-			<CopyButton
-				value={() => window.location.origin + window.location.pathname}
-				label="Copy link"
-				disabled={!ready}
-				class="h-11"
-			/>
+		{#if shareUrl}
+			<CopyButton value={shareUrl} label="Copy link" disabled={!ready} class="h-11" />
 			{#if canShare}
 				<Button type="button" class="h-11" variant="secondary" onclick={share}>Share</Button>
 			{/if}
@@ -163,7 +158,7 @@
 			>
 		{/if}
 	</div>
-	{#if !shared}
+	{#if !shareUrl}
 		<p id="share-note" class="mt-2 text-xs leading-relaxed text-muted-foreground">
 			Anyone with the link can see the full URL and report for 30 days.
 		</p>
