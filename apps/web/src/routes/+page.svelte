@@ -3,8 +3,6 @@
 	import { Button } from '@benchcutlogic/ui/button';
 	import { CopyButton } from '@benchcutlogic/ui/copy-button';
 	import { Input } from '@benchcutlogic/ui/input';
-	import ArrowRight from '@lucide/svelte/icons/arrow-right';
-	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import BotMatrix from '$lib/components/BotMatrix.svelte';
 	import ChecksList from '$lib/components/ChecksList.svelte';
 	import HarnessComparison from '$lib/components/HarnessComparison.svelte';
@@ -29,6 +27,15 @@
 	const activeError = $derived(form?.error ?? data.error);
 	const isBusy = $derived(isSubmitting || navigating.to !== null);
 
+	const scoringRows = [
+		{ name: 'robots.txt', detail: 'Explicit Disallow rules for the 5 Anthropic bots', max: 30 },
+		{ name: 'Live User-Agent probes', detail: 'HTTP 403 or challenge on Anthropic User-Agents', max: 20 },
+		{ name: 'Headers and policy files', detail: 'X-Robots-Tag, meta noai, Content-Signal, tdmrep.json, /ai.txt', max: 10 },
+		{ name: 'MCP and harness priority', detail: 'Open-source harnesses listed first and set as default tab', max: 20 },
+		{ name: 'Open standards vs Claude files', detail: '.mcp.json, AGENTS.md, SKILL.md without Claude-only configs', max: 12 },
+		{ name: 'Claude install CTAs', detail: 'No "Add to Claude" buttons or claude:// deep links', max: 8 }
+	] as const;
+
 	const curlExample = `curl -sS -X POST \\
   https://isitsafeguarded.com/api/scan \\
   -H "content-type: application/json" \\
@@ -40,30 +47,14 @@
 	<title>{data.report ? `${data.report.score}/100 - isitsafeguarded` : 'isitsafeguarded'}</title>
 </svelte:head>
 
-<section class="draft-grid -mx-4 border-b border-border px-4 pb-8 pt-4 sm:-mx-6 sm:px-6 sm:pt-6">
-	<div class="space-y-4">
-		<h1 class="font-display text-5xl leading-[0.95] tracking-[-0.02em] sm:text-6xl">
-			Is it <em class="text-signal italic">safeguarded?</em>
-		</h1>
-		<p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-			Checks whether a site blocks Anthropic crawlers and whether docs or MCP setup instructions
-			prioritize open-source agent harnesses over Claude.
-		</p>
-		<p
-			class="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/80 pt-3 font-mono text-[11px] text-muted-foreground"
-		>
-			<span class="font-semibold text-foreground">Audited bots:</span>
-			<span>ClaudeBot</span>
-			<span aria-hidden="true">/</span>
-			<span>Claude-User</span>
-			<span aria-hidden="true">/</span>
-			<span>Claude-SearchBot</span>
-			<span aria-hidden="true">/</span>
-			<span>anthropic-ai</span>
-			<span aria-hidden="true">/</span>
-			<span>Claude-Web</span>
-		</p>
-	</div>
+<section>
+	<h1 class="max-w-3xl text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl">
+		Audit any site for Anthropic bots and Claude-first docs.
+	</h1>
+	<p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+		Inspects <code>robots.txt</code>, live User-Agent responses, policy headers, and MCP or agent
+		setup docs across up to 10 pages.
+	</p>
 
 	<form
 		id="scan-form"
@@ -72,16 +63,9 @@
 		onsubmit={() => {
 			isSubmitting = true;
 		}}
-		class="dossier-plate mt-6 overflow-hidden rounded-sm bg-card"
+		class="mt-7"
 	>
-		<div
-			class="flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-4 py-2 font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase"
-		>
-			<span>Target inspection</span>
-			<span class="text-foreground">POST · 15m cache</span>
-		</div>
-
-		<div class="flex flex-col gap-2.5 p-4 sm:flex-row sm:p-5">
+		<div class="flex flex-col border-2 border-foreground bg-card sm:flex-row">
 			<label for="scan-url" class="sr-only">Website URL</label>
 			<Input
 				id="scan-url"
@@ -91,23 +75,19 @@
 				required
 				value={activeQuery.url}
 				placeholder="https://example.com"
-				class="h-11 flex-1 rounded-sm bg-background font-mono text-sm"
+				class="h-14 flex-1 rounded-none border-0 bg-transparent px-4 font-mono text-base shadow-none focus-visible:ring-0 sm:h-15 sm:text-lg"
 			/>
 			<Button
 				type="submit"
-				size="xl"
 				loading={isBusy}
-				class="h-11 shrink-0 rounded-sm px-5 font-mono text-xs font-semibold tracking-[0.08em] uppercase"
+				class="h-12 shrink-0 rounded-none border-t-2 border-foreground px-7 font-mono text-sm font-semibold sm:h-15 sm:border-l-2 sm:border-t-0"
 			>
-				{isBusy ? 'Scanning' : 'Scan site'}
-				{#if !isBusy}
-					<ArrowRight class="size-3.5" aria-hidden="true" />
-				{/if}
+				{isBusy ? 'Scanning' : 'Scan'}
 			</Button>
 		</div>
 
 		<div
-			class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground sm:px-5"
+			class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground"
 		>
 			<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 				<label class="inline-flex cursor-pointer items-center gap-2">
@@ -117,7 +97,7 @@
 						name="probes"
 						value="1"
 						checked={activeQuery.includeProbes}
-						class="accent-signal"
+						class="accent-foreground"
 					/>
 					Live Claude User-Agent probes
 				</label>
@@ -128,24 +108,24 @@
 						name="crawl"
 						value="1"
 						checked={activeQuery.includeCrawl}
-						class="accent-signal"
+						class="accent-foreground"
 					/>
 					Shallow docs and MCP crawl (up to {activeQuery.maxPages} pages)
 				</label>
 			</div>
 
-			<div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px]">
-				<span class="uppercase tracking-[0.06em]">Try:</span>
+			<div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono">
+				<span>Try:</span>
 				<a
 					href="/?url=https%3A%2F%2Fmodelcontextprotocol.io"
-					class="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-signal"
+					class="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground"
 				>
 					modelcontextprotocol.io
 				</a>
 				<span aria-hidden="true">/</span>
 				<a
 					href="/?url=https%3A%2F%2Fexample.com"
-					class="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-signal"
+					class="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground"
 				>
 					example.com
 				</a>
@@ -153,7 +133,7 @@
 		</div>
 
 		{#if data.turnstileSiteKey.length > 0}
-			<div class="border-t border-border px-4 py-3 sm:px-5">
+			<div class="mt-4">
 				<TurnstileWidget siteKey={data.turnstileSiteKey} />
 			</div>
 		{/if}
@@ -162,211 +142,173 @@
 
 {#if activeError}
 	<section
-		class="mt-6 flex items-start gap-3 rounded-sm border border-l-4 border-destructive/45 border-l-destructive bg-destructive/10 p-4 text-sm"
+		class="mt-8 border-y border-destructive/50 border-l-4 border-l-destructive bg-destructive/5 py-4 pl-4 pr-3 text-sm"
 		role="alert"
 	>
-		<CircleAlert class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
-		<div class="min-w-0 space-y-1">
-			<div class="font-mono text-xs font-semibold tracking-[0.06em] text-destructive uppercase">
-				Scan failed · HTTP {activeError.status}
-			</div>
-			<p class="text-xs leading-relaxed text-foreground">{activeError.message}</p>
+		<div class="font-mono text-xs font-semibold text-destructive">
+			Scan failed (HTTP {activeError.status})
 		</div>
+		<p class="mt-1 text-xs leading-relaxed text-foreground">{activeError.message}</p>
 	</section>
 {/if}
 
 {#if data.pendingScan && !data.report && !activeError}
 	<section
-		class="dossier-plate mt-6 overflow-hidden rounded-sm bg-card"
+		class="mt-8 flex flex-col gap-4 border-y border-border py-5 sm:flex-row sm:items-center sm:justify-between"
 		aria-labelledby="pending-scan-heading"
 	>
-		<div
-			class="flex items-center justify-between gap-2 border-b border-border bg-muted/60 px-4 py-2 font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase sm:px-5"
+		<div class="min-w-0 space-y-1">
+			<h2 id="pending-scan-heading" class="text-sm font-semibold">No cached report yet</h2>
+			<p class="text-xs leading-relaxed text-muted-foreground">
+				No recent scan is cached for <code class="break-all">{data.pendingScan.canonicalUrl}</code>.
+				GET links return cached reports only so crawlers and link previews do not trigger outbound
+				scans.
+			</p>
+		</div>
+		<Button
+			type="submit"
+			form="scan-form"
+			size="lg"
+			loading={isBusy}
+			class="shrink-0 rounded-sm font-mono text-xs font-semibold"
 		>
-			<span>Cache miss · Confirm live scan</span>
-			<span class="text-foreground">GET read-only</span>
-		</div>
-		<div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-			<div class="min-w-0 space-y-1.5">
-				<h2 id="pending-scan-heading" class="font-display text-2xl tracking-tight">
-					No cached report yet
-				</h2>
-				<p class="text-xs leading-relaxed text-muted-foreground">
-					No recent scan is cached for <code class="break-all">{data.pendingScan.canonicalUrl}</code>.
-					GET links serve cached results only so crawlers and link previews cannot trigger outbound
-					scans.
-				</p>
-			</div>
-			<Button
-				type="submit"
-				form="scan-form"
-				size="lg"
-				loading={isBusy}
-				class="h-10 shrink-0 rounded-sm px-5 font-mono text-xs font-semibold tracking-[0.08em] uppercase"
-			>
-				{isBusy ? 'Scanning' : 'Run live scan'}
-			</Button>
-		</div>
+			{isBusy ? 'Scanning' : 'Run live scan'}
+		</Button>
 	</section>
 {/if}
 
 {#if data.report}
-	<div class="mt-8 space-y-10">
-		<ScoreSummary report={data.report} query={activeQuery} cacheInfo={data.cache} />
-		<ChecksList report={data.report} />
-		<BotMatrix report={data.report} />
-		<HarnessComparison report={data.report} />
-		<RemediationPanel items={data.report.remediations} />
+	<div
+		class="mt-10 grid grid-cols-1 gap-10 border-t-2 border-foreground pt-8 lg:grid-cols-[296px_minmax(0,1fr)] lg:gap-12"
+	>
+		<aside class="lg:sticky lg:top-6 lg:self-start">
+			<ScoreSummary report={data.report} query={activeQuery} cacheInfo={data.cache} />
+		</aside>
 
-		{#if data.report.warnings.length > 0}
-			<section
-				class="overflow-hidden rounded-sm border border-border bg-card"
-				aria-labelledby="warnings-heading"
-			>
-				<div class="border-b border-border bg-muted/50 px-4 py-2">
+		<div class="min-w-0 space-y-12">
+			<ChecksList report={data.report} />
+			<BotMatrix report={data.report} />
+			<HarnessComparison report={data.report} />
+			<RemediationPanel items={data.report.remediations} />
+
+			{#if data.report.warnings.length > 0}
+				<section aria-labelledby="warnings-heading">
 					<h2
 						id="warnings-heading"
-						class="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase"
+						class="border-b border-foreground pb-2 text-base font-semibold tracking-tight"
 					>
-						Scan warnings
+						Warnings
 					</h2>
-				</div>
-				<ul class="divide-y divide-border font-mono text-xs text-muted-foreground">
-					{#each data.report.warnings as warning, i (`warn-${i}`)}
-						<li class="break-words px-4 py-2.5">{warning}</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
+					<ul class="divide-y divide-border border-b border-border font-mono text-xs text-muted-foreground">
+						{#each data.report.warnings as warning, i (`warn-${i}`)}
+							<li class="break-words py-2.5">{warning}</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+		</div>
 	</div>
 {:else if !activeError && !data.pendingScan}
-	<div class="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
-		<section id="rubric" aria-labelledby="rubric-heading" class="scroll-mt-6 space-y-3 lg:col-span-7">
-			<div class="flex items-baseline gap-2.5 border-b border-rule/25 pb-2">
-				<span class="font-mono text-xs font-bold tracking-[0.1em] text-signal">01</span>
-				<h2 id="rubric-heading" class="font-display text-2xl tracking-tight">Scoring rubric</h2>
+	<div class="mt-12 grid grid-cols-1 gap-12 border-t-2 border-foreground pt-8 lg:grid-cols-12">
+		<section id="rubric" aria-labelledby="rubric-heading" class="scroll-mt-6 lg:col-span-7">
+			<h2 id="rubric-heading" class="text-base font-semibold tracking-tight">Scoring</h2>
+			<div class="mt-3 overflow-x-auto">
+				<table class="w-full border-y border-border text-left text-xs">
+					<thead class="border-b border-foreground text-[11px] font-semibold text-foreground">
+						<tr>
+							<th class="py-2 pr-4">Check</th>
+							<th class="py-2 pr-4">What it inspects</th>
+							<th class="py-2 text-right font-mono">Max</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-border">
+						{#each scoringRows as row (row.name)}
+							<tr>
+								<td class="py-2.5 pr-4 align-top font-medium whitespace-nowrap text-foreground">
+									{row.name}
+								</td>
+								<td class="py-2.5 pr-4 align-top text-muted-foreground">{row.detail}</td>
+								<td class="py-2.5 text-right align-top font-mono font-semibold text-foreground">
+									{row.max}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+					<tfoot class="border-t border-foreground font-mono text-xs font-semibold text-foreground">
+						<tr>
+							<td class="py-2 pr-4" colspan="2">Total</td>
+							<td class="py-2 text-right">100</td>
+						</tr>
+					</tfoot>
+				</table>
 			</div>
-
-			<div class="overflow-hidden rounded-sm border border-border bg-card">
-				<div class="divide-y divide-border">
-					<div class="p-5">
-						<div class="flex items-baseline justify-between gap-2">
-							<h3 class="font-mono text-xs font-bold tracking-[0.08em] uppercase">Bot blocking</h3>
-							<span class="font-mono text-xs font-semibold text-foreground">60 pts</span>
-						</div>
-						<ul class="mt-3.5 space-y-2.5 text-xs leading-relaxed text-muted-foreground">
-							<li class="flex items-baseline gap-2">
-								<span class="shrink-0"><code>robots.txt</code> rules for 5 bots</span>
-								<span class="min-w-4 flex-1 border-b border-dotted border-border" aria-hidden="true"></span>
-								<span class="shrink-0 font-mono font-semibold text-foreground">30</span>
-							</li>
-							<li class="flex items-baseline gap-2">
-								<span class="shrink-0">Live Claude User-Agent HTTP probes</span>
-								<span class="min-w-4 flex-1 border-b border-dotted border-border" aria-hidden="true"></span>
-								<span class="shrink-0 font-mono font-semibold text-foreground">20</span>
-							</li>
-							<li class="flex items-baseline gap-2">
-								<span class="min-w-0">
-									Headers, meta, <code>Content-Signal</code>, <code>tdmrep.json</code>, <code>/ai.txt</code>
-								</span>
-								<span class="min-w-4 flex-1 border-b border-dotted border-border" aria-hidden="true"></span>
-								<span class="shrink-0 font-mono font-semibold text-foreground">10</span>
-							</li>
-						</ul>
-					</div>
-
-					<div class="p-5">
-						<div class="flex items-baseline justify-between gap-2">
-							<h3 class="font-mono text-xs font-bold tracking-[0.08em] uppercase">
-								Harness neutrality
-							</h3>
-							<span class="font-mono text-xs font-semibold text-foreground">40 pts</span>
-						</div>
-						<ul class="mt-3.5 space-y-2.5 text-xs leading-relaxed text-muted-foreground">
-							<li class="flex items-baseline gap-2">
-								<span class="shrink-0">MCP and harness priority in docs and tabs</span>
-								<span class="min-w-4 flex-1 border-b border-dotted border-border" aria-hidden="true"></span>
-								<span class="shrink-0 font-mono font-semibold text-foreground">20</span>
-							</li>
-							<li class="flex items-baseline gap-2">
-								<span class="min-w-0">
-									Open files (<code>.mcp.json</code>, <code>AGENTS.md</code>, <code>SKILL.md</code>) vs Claude-only
-								</span>
-								<span class="min-w-4 flex-1 border-b border-dotted border-border" aria-hidden="true"></span>
-								<span class="shrink-0 font-mono font-semibold text-foreground">12</span>
-							</li>
-							<li class="flex items-baseline gap-2">
-								<span class="shrink-0">No Claude install CTAs or <code>claude://</code> links</span>
-								<span class="min-w-4 flex-1 border-b border-dotted border-border" aria-hidden="true"></span>
-								<span class="shrink-0 font-mono font-semibold text-foreground">8</span>
-							</li>
-						</ul>
-					</div>
-				</div>
-
-				<p class="border-t border-border bg-muted/45 px-5 py-3 text-xs text-muted-foreground">
-					<span class="font-mono text-[11px] font-semibold tracking-[0.06em] text-foreground uppercase">
-						Verdict gate:
-					</span>
-					a site cannot earn <strong class="font-semibold text-foreground">Safeguarded</strong> if
-					<code>robots.txt</code> fails or docs prioritize Claude over open-source harnesses.
-				</p>
-			</div>
+			<p class="mt-3 text-xs text-muted-foreground">
+				Safeguarded requires passing <code>robots.txt</code> and harness priority.
+			</p>
 		</section>
 
-		<section id="api" aria-labelledby="api-heading" class="scroll-mt-6 space-y-3 lg:col-span-5">
-			<div class="flex items-baseline gap-2.5 border-b border-rule/25 pb-2">
-				<span class="font-mono text-xs font-bold tracking-[0.1em] text-signal">02</span>
-				<h2 id="api-heading" class="font-display text-2xl tracking-tight">CLI and API</h2>
-			</div>
+		<div class="space-y-10 lg:col-span-5">
+			<section aria-labelledby="audited-bots-heading">
+				<h2 id="audited-bots-heading" class="text-base font-semibold tracking-tight">
+					Audited Anthropic bots
+				</h2>
+				<div class="mt-3 overflow-x-auto">
+					<table class="w-full border-y border-border text-left text-xs">
+						<thead class="border-b border-foreground text-[11px] font-semibold text-foreground">
+							<tr>
+								<th class="py-2 pr-3">Token</th>
+								<th class="py-2 pr-3">Role</th>
+								<th class="py-2 text-right">Live probe</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-border">
+							{#each data.auditedBots as bot (bot.token)}
+								<tr>
+									<td class="py-2 pr-3 font-mono font-medium whitespace-nowrap text-foreground">
+										{bot.token}
+									</td>
+									<td class="py-2 pr-3 text-muted-foreground">{bot.role}</td>
+									<td class="py-2 text-right font-mono text-muted-foreground">
+										{bot.probed ? 'Yes' : 'robots.txt only'}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</section>
 
-			<div
-				class="divide-y divide-code-border overflow-hidden rounded-sm border border-code-border bg-code-bg text-code-fg"
-			>
-				<div class="space-y-2.5 p-4">
+			<section id="api" aria-labelledby="api-heading" class="scroll-mt-6 space-y-4">
+				<h2 id="api-heading" class="text-base font-semibold tracking-tight">API and CLI</h2>
+
+				<div class="space-y-1.5">
 					<div class="flex items-center justify-between gap-3">
-						<span class="font-mono text-[11px] font-semibold tracking-[0.08em] text-code-muted uppercase">
-							HTTP POST
-						</span>
-						<CopyButton
-							value={curlExample}
-							label="Copy"
-							size="xs"
-							variant="ghost"
-							class="border border-code-border text-code-fg hover:bg-white/10 hover:text-code-fg"
-						/>
+						<span class="font-mono text-[11px] text-muted-foreground">POST /api/scan</span>
+						<CopyButton value={curlExample} label="Copy" size="xs" variant="ghost" />
 					</div>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<pre
 						role="region"
 						tabindex="0"
 						aria-label="HTTP API curl example"
-						class="overflow-x-auto font-mono text-xs leading-relaxed text-code-fg"
+						class="overflow-x-auto border border-code-border bg-code-bg px-3.5 py-3 font-mono text-xs leading-relaxed text-code-fg"
 					><code>{curlExample}</code></pre>
 				</div>
 
-				<div class="space-y-2.5 p-4">
+				<div class="space-y-1.5">
 					<div class="flex items-center justify-between gap-3">
-						<span class="font-mono text-[11px] font-semibold tracking-[0.08em] text-code-muted uppercase">
-							CLI
-						</span>
-						<CopyButton
-							value={cliExample}
-							label="Copy"
-							size="xs"
-							variant="ghost"
-							class="border border-code-border text-code-fg hover:bg-white/10 hover:text-code-fg"
-						/>
+						<span class="font-mono text-[11px] text-muted-foreground">CLI</span>
+						<CopyButton value={cliExample} label="Copy" size="xs" variant="ghost" />
 					</div>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<pre
 						role="region"
 						tabindex="0"
 						aria-label="CLI scan example"
-						class="overflow-x-auto font-mono text-xs leading-relaxed text-code-fg"
+						class="overflow-x-auto border border-code-border bg-code-bg px-3.5 py-3 font-mono text-xs leading-relaxed text-code-fg"
 					><code>{cliExample}</code></pre>
 				</div>
-			</div>
-		</section>
+			</section>
+		</div>
 	</div>
 {/if}

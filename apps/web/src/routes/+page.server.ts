@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_PAGES, MAX_ALLOWED_PAGES } from '@isitsafeguarded/core';
+import { ANTHROPIC_BOTS, DEFAULT_MAX_PAGES, MAX_ALLOWED_PAGES } from '@isitsafeguarded/core';
 import { fail, redirect } from '@sveltejs/kit';
 import * as Result from 'effect/Result';
 import { readAppConfig } from '$lib/server/config.js';
@@ -63,6 +63,13 @@ function safeGetClientAddress(getClientAddress?: () => string): string | undefin
 	}
 }
 
+const AUDITED_BOTS = ANTHROPIC_BOTS.map((bot) => ({
+	token: bot.token,
+	role: bot.role,
+	active: bot.active,
+	probed: bot.probeUserAgent !== undefined
+}));
+
 export const load: PageServerLoad = async ({ url, request }) => {
 	const config = readAppConfig();
 	const rawUrl = url.searchParams.get('url')?.trim() ?? '';
@@ -84,7 +91,8 @@ export const load: PageServerLoad = async ({ url, request }) => {
 			cache: null,
 			pendingScan: null,
 			error: null,
-			turnstileSiteKey: config.turnstileSiteKey
+			turnstileSiteKey: config.turnstileSiteKey,
+			auditedBots: AUDITED_BOTS
 		};
 	}
 
@@ -104,7 +112,8 @@ export const load: PageServerLoad = async ({ url, request }) => {
 			cache: null,
 			pendingScan: null,
 			error: projectScanError(outcome.failure),
-			turnstileSiteKey: config.turnstileSiteKey
+			turnstileSiteKey: config.turnstileSiteKey,
+			auditedBots: AUDITED_BOTS
 		};
 	}
 
@@ -116,7 +125,8 @@ export const load: PageServerLoad = async ({ url, request }) => {
 			cache: null,
 			pendingScan: { canonicalUrl },
 			error: null,
-			turnstileSiteKey: config.turnstileSiteKey
+			turnstileSiteKey: config.turnstileSiteKey,
+			auditedBots: AUDITED_BOTS
 		};
 	}
 
@@ -126,7 +136,8 @@ export const load: PageServerLoad = async ({ url, request }) => {
 		cache,
 		pendingScan: null,
 		error: null,
-		turnstileSiteKey: config.turnstileSiteKey
+		turnstileSiteKey: config.turnstileSiteKey,
+		auditedBots: AUDITED_BOTS
 	};
 };
 

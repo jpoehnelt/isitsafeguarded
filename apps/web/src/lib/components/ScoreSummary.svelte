@@ -1,10 +1,8 @@
 <script lang="ts">
-	import { buttonVariants, Button } from '@benchcutlogic/ui/button';
+	import { Button, buttonVariants } from '@benchcutlogic/ui/button';
 	import { CopyButton } from '@benchcutlogic/ui/copy-button';
 	import type { ScanReport } from '@isitsafeguarded/core';
-	import Braces from '@lucide/svelte/icons/braces';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
-	import VerdictSeal from '$lib/components/VerdictSeal.svelte';
 	import type { ScanCacheMeta } from '$lib/server/scan.js';
 
 	let {
@@ -24,12 +22,20 @@
 
 	const SEGMENTS = Array.from({ length: 20 }, (_, i) => i);
 
-	const classificationBarClass = $derived(
+	const topBorderClass = $derived(
 		report.verdict === 'safeguarded'
-			? 'bg-success/10 border-success/35 text-success'
+			? 'border-t-success'
 			: report.verdict === 'partial'
-				? 'bg-warning/10 border-warning/35 text-warning'
-				: 'bg-destructive/10 border-destructive/35 text-destructive'
+				? 'border-t-warning'
+				: 'border-t-destructive'
+	);
+
+	const verdictPillClass = $derived(
+		report.verdict === 'safeguarded'
+			? 'bg-success text-success-foreground'
+			: report.verdict === 'partial'
+				? 'bg-warning text-warning-foreground'
+				: 'bg-destructive text-destructive-foreground'
 	);
 
 	const verdictText = $derived(
@@ -67,108 +73,49 @@
 	);
 </script>
 
-<section
-	class="dossier-plate overflow-hidden rounded-sm bg-card"
-	aria-labelledby="score-heading"
->
-	<div
-		class={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-2 font-mono text-[11px] font-semibold tracking-[0.1em] uppercase sm:px-6 ${classificationBarClass}`}
-	>
-		<span>Classification: {verdictText}</span>
-		<span class="font-medium tracking-[0.06em] text-muted-foreground">
-			{report.crawledUrls.length} page{report.crawledUrls.length === 1 ? '' : 's'} · {report.durationMs}
-			ms{#if cachedAtLabel} · Cached {cachedAtLabel}{/if}
+<section class={`border-t-4 pt-4 ${topBorderClass}`} aria-labelledby="score-heading">
+	<div class={`inline-block px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wide ${verdictPillClass}`}>
+		{verdictText} · Grade {report.grade}
+	</div>
+
+	<div class="mt-4 flex items-baseline gap-1.5">
+		<span class="font-mono text-6xl font-bold leading-none tracking-tighter">
+			{report.score}
 		</span>
+		<span class="font-mono text-base text-muted-foreground">/{report.maxScore}</span>
 	</div>
 
-	<div class="flex flex-col gap-6 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-		<div class="flex min-w-0 items-start gap-4 sm:items-center sm:gap-5">
-			<VerdictSeal verdict={report.verdict} grade={report.grade} />
-
-			<div class="min-w-0 space-y-2">
-				<h2
-					id="score-heading"
-					class="min-w-0 font-mono text-base font-semibold tracking-tight break-all sm:text-lg"
-				>
-					<a
-						href={report.finalUrl}
-						target="_blank"
-						rel="noopener noreferrer"
-						class="inline-flex items-center gap-1.5 hover:text-signal hover:underline"
-					>
-						<span>{report.finalUrl}</span>
-						<ExternalLink class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-					</a>
-				</h2>
-				<p class="max-w-xl text-sm leading-relaxed text-muted-foreground">{report.summary}</p>
-			</div>
-		</div>
-
-		<div class="flex shrink-0 flex-col items-start gap-3 sm:items-end sm:gap-4">
-			<div class="flex items-baseline gap-2">
-				<span class="font-mono text-5xl font-bold leading-none tracking-tighter sm:text-6xl">
-					{report.score}
-				</span>
-				<span class="font-mono text-sm text-muted-foreground">/{report.maxScore}</span>
-				<span
-					class="ml-1 shrink-0 whitespace-nowrap border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.08em] uppercase"
-				>
-					GR {report.grade}
-				</span>
-			</div>
-
-			<div class="flex flex-wrap items-center gap-2 sm:justify-end">
-				{#if cacheInfo?.hit}
-					<Button
-						type="submit"
-						form="scan-form"
-						name="refresh"
-						value="1"
-						size="sm"
-						variant="secondary"
-						class="rounded-sm font-mono text-[11px] font-semibold tracking-[0.06em] uppercase"
-					>
-						Rescan
-					</Button>
-				{/if}
-				<CopyButton
-					value={() => (typeof window !== 'undefined' ? window.location.href : report.finalUrl)}
-					label="Copy link"
-					size="sm"
-					variant="secondary"
-					class="rounded-sm font-mono text-[11px] font-semibold tracking-[0.06em] uppercase"
-				/>
-				<a
-					href={jsonUrl}
-					class={buttonVariants({
-						variant: 'secondary',
-						size: 'sm',
-						class: 'rounded-sm font-mono text-[11px] font-semibold tracking-[0.06em] uppercase'
-					})}
-				>
-					<Braces class="size-3.5" aria-hidden="true" />
-					JSON
-				</a>
-			</div>
-		</div>
+	<div class="mt-4 space-y-2">
+		<h2 id="score-heading" class="font-mono text-xs font-semibold break-all text-foreground">
+			<a
+				href={report.finalUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="inline-flex items-center gap-1 hover:underline hover:underline-offset-4"
+			>
+				<span>{report.finalUrl}</span>
+				<ExternalLink class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+			</a>
+		</h2>
+		<p class="text-xs leading-relaxed text-muted-foreground">{report.summary}</p>
+		<p class="font-mono text-[11px] text-muted-foreground">
+			{report.crawledUrls.length} page{report.crawledUrls.length === 1 ? '' : 's'} · {report.durationMs}
+			ms{#if cachedAtLabel}<br />Cached {cachedAtLabel}{/if}
+		</p>
 	</div>
 
-	<dl
-		class="grid grid-cols-1 gap-6 border-t border-border bg-muted/35 px-5 py-4 sm:grid-cols-2 sm:px-6"
-	>
+	<dl class="mt-6 space-y-4 border-t border-border pt-4">
 		{#each pillarMeters as { pillar, litCount, litClass } (pillar.id)}
-			<div class="min-w-0">
+			<div>
 				<div class="flex items-baseline justify-between gap-2">
-					<dt class="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-						{pillar.label}
-					</dt>
+					<dt class="text-xs font-medium text-muted-foreground">{pillar.label}</dt>
 					<dd class="font-mono text-xs">
-						<span class="font-bold text-foreground">{pillar.score}</span>
-						<span class="text-muted-foreground">/ {pillar.maxScore}</span>
+						<span class="font-semibold text-foreground">{pillar.score}</span>
+						<span class="text-muted-foreground">/{pillar.maxScore}</span>
 					</dd>
 				</div>
 				<div
-					class="mt-2 grid grid-cols-[repeat(20,minmax(0,1fr))] gap-1"
+					class="mt-1.5 grid grid-cols-[repeat(20,minmax(0,1fr))] gap-0.5"
 					role="progressbar"
 					aria-valuemin={0}
 					aria-valuemax={pillar.maxScore}
@@ -177,7 +124,7 @@
 				>
 					{#each SEGMENTS as idx (`${pillar.id}-seg-${idx}`)}
 						<span
-							class={`h-3 rounded-[1px] ${idx < litCount ? litClass : 'border border-border/70 bg-secondary'}`}
+							class={`h-2.5 ${idx < litCount ? litClass : 'bg-secondary'}`}
 						></span>
 					{/each}
 				</div>
@@ -192,4 +139,60 @@
 			</div>
 		{/each}
 	</dl>
+
+	<nav
+		aria-label="Report sections"
+		class="mt-6 hidden flex-col gap-1.5 border-t border-border pt-4 font-mono text-xs text-muted-foreground lg:flex"
+	>
+		<a href="#checks-heading" class="hover:text-foreground hover:underline hover:underline-offset-4">
+			Checks
+		</a>
+		<a href="#bots-heading" class="hover:text-foreground hover:underline hover:underline-offset-4">
+			Bot enforcement
+		</a>
+		<a href="#harness-heading" class="hover:text-foreground hover:underline hover:underline-offset-4">
+			Harness priority
+		</a>
+		{#if report.remediations.length > 0}
+			<a
+				href="#remediations-heading"
+				class="hover:text-foreground hover:underline hover:underline-offset-4"
+			>
+				Fixes
+			</a>
+		{/if}
+	</nav>
+
+	<div class="mt-6 flex flex-wrap gap-2 border-t border-border pt-4">
+		{#if cacheInfo?.hit}
+			<Button
+				type="submit"
+				form="scan-form"
+				name="refresh"
+				value="1"
+				size="sm"
+				variant="secondary"
+				class="font-mono text-xs font-medium"
+			>
+				Rescan
+			</Button>
+		{/if}
+		<CopyButton
+			value={() => (typeof window !== 'undefined' ? window.location.href : report.finalUrl)}
+			label="Copy link"
+			size="sm"
+			variant="secondary"
+			class="font-mono text-xs font-medium"
+		/>
+		<a
+			href={jsonUrl}
+			class={buttonVariants({
+				variant: 'secondary',
+				size: 'sm',
+				class: 'font-mono text-xs font-medium'
+			})}
+		>
+			JSON
+		</a>
+	</div>
 </section>
