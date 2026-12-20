@@ -3,11 +3,8 @@
 	import { Button } from '@benchcutlogic/ui/button';
 	import { CopyButton } from '@benchcutlogic/ui/copy-button';
 	import { Input } from '@benchcutlogic/ui/input';
-	import BotMatrix from '$lib/components/BotMatrix.svelte';
-	import ChecksList from '$lib/components/ChecksList.svelte';
-	import HarnessComparison from '$lib/components/HarnessComparison.svelte';
-	import RemediationPanel from '$lib/components/RemediationPanel.svelte';
-	import ScoreSummary from '$lib/components/ScoreSummary.svelte';
+	import ScanResult from '$lib/components/ScanResult.svelte';
+	import SocialHead from '$lib/components/SocialHead.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
 	import type { ActionData, PageData } from './$types';
 
@@ -29,11 +26,31 @@
 
 	const scoringRows = [
 		{ name: 'robots.txt', detail: 'Explicit Disallow rules for the 5 Anthropic bots', max: 30 },
-		{ name: 'Live User-Agent probes', detail: 'HTTP 403 or challenge on Anthropic User-Agents', max: 20 },
-		{ name: 'Headers and policy files', detail: 'X-Robots-Tag, meta noai, Content-Signal, tdmrep.json, /ai.txt', max: 10 },
-		{ name: 'MCP and harness priority', detail: 'Open-source harnesses listed first and set as default tab', max: 20 },
-		{ name: 'Open standards vs Claude files', detail: '.mcp.json, AGENTS.md, SKILL.md without Claude-only configs', max: 12 },
-		{ name: 'Claude install CTAs', detail: 'No "Add to Claude" buttons or claude:// deep links', max: 8 }
+		{
+			name: 'Live User-Agent probes',
+			detail: 'HTTP 403 or challenge on Anthropic User-Agents',
+			max: 20
+		},
+		{
+			name: 'Headers and policy files',
+			detail: 'X-Robots-Tag, meta noai, Content-Signal, tdmrep.json, /ai.txt',
+			max: 10
+		},
+		{
+			name: 'MCP and harness priority',
+			detail: 'Default tab, then install action, then order of mentions',
+			max: 20
+		},
+		{
+			name: 'Open standards vs Claude files',
+			detail: '.mcp.json, AGENTS.md, SKILL.md without Claude-only configs',
+			max: 12
+		},
+		{
+			name: 'Claude install CTAs',
+			detail: 'No "Add to Claude" buttons or claude:// deep links',
+			max: 8
+		}
 	] as const;
 
 	const curlExample = `curl -sS -X POST \\
@@ -43,18 +60,21 @@
 	const cliExample = 'isitsafeguarded https://example.com --json';
 </script>
 
-<svelte:head>
-	<title>{data.report ? `${data.report.score}/100 - isitsafeguarded` : 'isitsafeguarded'}</title>
-</svelte:head>
+<SocialHead report={data.report} />
 
 <section>
-	<h1 class="max-w-3xl text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl">
-		Audit any site for Anthropic bots and Claude-first docs.
-	</h1>
-	<p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-		Inspects <code>robots.txt</code>, live User-Agent responses, policy headers, and MCP or agent
-		setup docs across up to 10 pages.
-	</p>
+	{#if data.report}
+		<h1 class="text-2xl font-semibold tracking-tight">Scan results</h1>
+	{:else}
+		<h1
+			class="max-w-3xl text-balance text-[1.75rem] font-semibold leading-[1.12] tracking-[-0.03em] sm:text-5xl"
+		>
+			Audit any site for Anthropic bots and Claude-first docs.
+		</h1>
+		<p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+			Check crawler rules, live responses, and how setup guides present AI tools.
+		</p>
+	{/if}
 
 	<form
 		id="scan-form"
@@ -63,82 +83,94 @@
 		onsubmit={() => {
 			isSubmitting = true;
 		}}
-		class="mt-7"
+		class={data.report ? 'mt-3' : 'mt-6'}
 	>
-		<div class="flex flex-col border-2 border-foreground bg-card sm:flex-row">
-			<label for="scan-url" class="sr-only">Website URL</label>
+		<input type="hidden" name="maxPages" value={activeQuery.maxPages} />
+		<label for="scan-url" class={data.report ? 'sr-only' : 'mb-2 block text-sm font-medium'}
+			>Website URL</label
+		>
+		<div class="grid grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2 sm:gap-3">
 			<Input
 				id="scan-url"
 				name="url"
 				type="text"
 				inputmode="url"
+				autocomplete="url"
+				autocapitalize="none"
+				autocorrect="off"
+				spellcheck={false}
+				enterkeyhint="go"
 				required
 				value={activeQuery.url}
 				placeholder="https://example.com"
-				class="h-14 flex-1 rounded-none border-0 bg-transparent px-4 font-mono text-base shadow-none focus-visible:ring-0 sm:h-15 sm:text-lg"
+				class="h-13 min-w-0 rounded-sm border border-muted-foreground bg-card text-ellipsis focus:text-clip px-3 text-base shadow-none focus-visible:border-foreground focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-14 sm:px-4 sm:text-lg"
 			/>
 			<Button
 				type="submit"
 				loading={isBusy}
-				class="h-12 shrink-0 rounded-none border-t-2 border-foreground px-7 font-mono text-sm font-semibold sm:h-15 sm:border-l-2 sm:border-t-0"
+				class="h-13 min-w-20 rounded-sm px-5 text-base font-semibold sm:h-14 sm:px-9"
 			>
 				{isBusy ? 'Scanning' : 'Scan'}
 			</Button>
 		</div>
 
-		<div
-			class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground"
-		>
-			<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-				<label class="inline-flex cursor-pointer items-center gap-2">
+		<div class="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm">
+			<div class="flex flex-col items-start gap-x-5 sm:flex-row sm:flex-wrap">
+				<label class="inline-flex min-h-10 cursor-pointer items-center gap-2.5">
 					<input type="hidden" name="probes" value="0" />
 					<input
 						type="checkbox"
 						name="probes"
 						value="1"
 						checked={activeQuery.includeProbes}
-						class="accent-foreground"
+						class="size-4 shrink-0 accent-foreground"
 					/>
-					Live Claude User-Agent probes
+					Test Claude bot access
 				</label>
-				<label class="inline-flex cursor-pointer items-center gap-2">
+				<label class="inline-flex min-h-10 cursor-pointer items-center gap-2.5">
 					<input type="hidden" name="crawl" value="0" />
 					<input
 						type="checkbox"
 						name="crawl"
 						value="1"
 						checked={activeQuery.includeCrawl}
-						class="accent-foreground"
+						class="size-4 shrink-0 accent-foreground"
 					/>
-					Shallow docs and MCP crawl (up to {activeQuery.maxPages} pages)
+					Check linked docs (up to {activeQuery.maxPages} pages)
 				</label>
 			</div>
 
-			<div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono">
-				<span>Try:</span>
-				<a
-					href="/?url=https%3A%2F%2Fmodelcontextprotocol.io"
-					class="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground"
+			{#if !data.report}<div
+					class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-muted-foreground"
 				>
-					modelcontextprotocol.io
-				</a>
-				<span aria-hidden="true">/</span>
-				<a
-					href="/?url=https%3A%2F%2Fexample.com"
-					class="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground"
-				>
-					example.com
-				</a>
-			</div>
+					<span>Try:</span>
+					<a
+						href="/?url=https%3A%2F%2Fmodelcontextprotocol.io"
+						class="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground"
+					>
+						modelcontextprotocol.io
+					</a>
+					<span aria-hidden="true">/</span>
+					<a
+						href="/?url=https%3A%2F%2Fexample.com"
+						class="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground"
+					>
+						example.com
+					</a>
+				</div>{/if}
 		</div>
 
 		{#if data.turnstileSiteKey.length > 0}
-			<div class="mt-4">
+			<div class="max-w-sm">
 				<TurnstileWidget siteKey={data.turnstileSiteKey} />
 			</div>
 		{/if}
 	</form>
 </section>
+
+{#if form?.shareError}
+	<p role="alert" class="mt-4 text-sm text-destructive">{form.shareError}</p>
+{/if}
 
 {#if activeError}
 	<section
@@ -178,38 +210,11 @@
 {/if}
 
 {#if data.report}
-	<div
-		class="mt-10 grid grid-cols-1 gap-10 border-t-2 border-foreground pt-8 lg:grid-cols-[296px_minmax(0,1fr)] lg:gap-12"
-	>
-		<aside class="lg:sticky lg:top-6 lg:self-start">
-			<ScoreSummary report={data.report} query={activeQuery} cacheInfo={data.cache} />
-		</aside>
-
-		<div class="min-w-0 space-y-12">
-			<ChecksList report={data.report} />
-			<BotMatrix report={data.report} />
-			<HarnessComparison report={data.report} />
-			<RemediationPanel items={data.report.remediations} />
-
-			{#if data.report.warnings.length > 0}
-				<section aria-labelledby="warnings-heading">
-					<h2
-						id="warnings-heading"
-						class="border-b border-foreground pb-2 text-base font-semibold tracking-tight"
-					>
-						Warnings
-					</h2>
-					<ul class="divide-y divide-border border-b border-border font-mono text-xs text-muted-foreground">
-						{#each data.report.warnings as warning, i (`warn-${i}`)}
-							<li class="break-words py-2.5">{warning}</li>
-						{/each}
-					</ul>
-				</section>
-			{/if}
-		</div>
-	</div>
+	<ScanResult report={data.report} query={data.query} cacheInfo={data.cache} />
 {:else if !activeError && !data.pendingScan}
-	<div class="mt-12 grid grid-cols-1 gap-12 border-t-2 border-foreground pt-8 lg:grid-cols-12">
+	<div
+		class="mt-7 grid grid-cols-1 gap-10 sm:mt-12 border-t-2 border-foreground pt-8 lg:grid-cols-12"
+	>
 		<section id="rubric" aria-labelledby="rubric-heading" class="scroll-mt-6 lg:col-span-7">
 			<h2 id="rubric-heading" class="text-base font-semibold tracking-tight">Scoring</h2>
 			<div class="mt-3 overflow-x-auto">
@@ -224,7 +229,7 @@
 					<tbody class="divide-y divide-border">
 						{#each scoringRows as row (row.name)}
 							<tr>
-								<td class="py-2.5 pr-4 align-top font-medium whitespace-nowrap text-foreground">
+								<td class="py-2.5 pr-4 align-top font-medium text-foreground sm:whitespace-nowrap">
 									{row.name}
 								</td>
 								<td class="py-2.5 pr-4 align-top text-muted-foreground">{row.detail}</td>
@@ -243,7 +248,9 @@
 				</table>
 			</div>
 			<p class="mt-3 text-xs text-muted-foreground">
-				Safeguarded requires passing <code>robots.txt</code> and harness priority.
+				Scans that find another harness, such as OpenCode or Codex, and no mention of Claude earn
+				1,000 points. The grade and verdict use the regular 100-point score. Safeguarded requires
+				passing <code>robots.txt</code> and harness priority.
 			</p>
 		</section>
 
@@ -291,8 +298,9 @@
 						role="region"
 						tabindex="0"
 						aria-label="HTTP API curl example"
-						class="overflow-x-auto border border-code-border bg-code-bg px-3.5 py-3 font-mono text-xs leading-relaxed text-code-fg"
-					><code>{curlExample}</code></pre>
+						class="overflow-x-auto border border-code-border bg-code-bg px-3.5 py-3 font-mono text-xs leading-relaxed text-code-fg"><code
+							>{curlExample}</code
+						></pre>
 				</div>
 
 				<div class="space-y-1.5">
@@ -305,8 +313,9 @@
 						role="region"
 						tabindex="0"
 						aria-label="CLI scan example"
-						class="overflow-x-auto border border-code-border bg-code-bg px-3.5 py-3 font-mono text-xs leading-relaxed text-code-fg"
-					><code>{cliExample}</code></pre>
+						class="overflow-x-auto border border-code-border bg-code-bg px-3.5 py-3 font-mono text-xs leading-relaxed text-code-fg"><code
+							>{cliExample}</code
+						></pre>
 				</div>
 			</section>
 		</div>

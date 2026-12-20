@@ -1,3 +1,6 @@
+import { decode } from 'fast-png';
+import { readSnapshot } from '$lib/server/reports.js';
+import { GET as getImage } from './social.png/+server.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SAFE_FIXTURE_REPORT } from '$lib/server/fixtures.js';
 import { resetFallbackRateLimits } from '$lib/server/rate-limit.js';
@@ -112,5 +115,72 @@ describe('+page.server', () => {
 		} as never)) as { status: number; data: { error: { code: string } } };
 		expect(outcome.status).toBe(429);
 		expect(outcome.data.error.code).toBe('rescan_cooldown');
+	});
+});
+
+describe('shared results', () => {
+	const store = new Map<string, string>();
+	const kv = {
+		get: async (key: string) => store.get(key) ?? null,
+		put: async (key: string, value: string, options?: { expirationTtl?: number }) => {
+			expect(options?.expirationTtl).toBe(30 * 24 * 60 * 60);
+			store.set(key, value);
+		}
+	};
+	beforeEach(async () => {
+		store.clear();
+		clearInMemoryScanCache();
+		resetFallbackRateLimits();
+		resetMockCloudflareEnv();
+		setMockCloudflareEnv({ SCAN_CACHE: kv });
+		const key = await buildScanCacheKey('https://safe.example/', {
+			includeCrawl: false,
+			includeProbes: true,
+			maxPages: 5
+		});
+		await writeCachedScan(key, SAFE_FIXTURE_REPORT);
+	});
+	function share(scannedAt = SAFE_FIXTURE_REPORT.scannedAt) {
+		const request = new Request('https://scanner.example/?/share', {
+			method: 'POST',
+			body: new URLSearchParams({
+				url: 'https://safe.example/',
+				probes: '1',
+				crawl: '0',
+				maxPages: '5',
+				scannedAt,
+				score: '123'
+			})
+		});
+		return actions.share({ request, getClientAddress: () => '203.0.113.5' } as never);
+	}
+	it('saves only the cached report and renders a PNG after the scan cache is cleared', async () => {
+		await expect(share()).rejects.toMatchObject({
+			status: 303,
+			location: expect.stringMatching(/^\/report\/[a-f0-9-]{36}$/)
+		});
+		expect(store.size).toBe(1);
+		const id = Array.from(store.keys())[0]?.slice(7) ?? '';
+		clearInMemoryScanCache();
+		const snapshot = await readSnapshot(id);
+		expect(snapshot?.report).toEqual(SAFE_FIXTURE_REPORT);
+		const res = await getImage({
+			url: new URL('https://scanner.example/social.png?id=' + id)
+		} as never);
+		expect(res.headers.get('content-type')).toBe('image/png');
+		const rendered = decode(await res.arrayBuffer());
+		expect([rendered.width, rendered.height]).toEqual([1200, 630]);
+		expect(rendered.data.some((x) => x > 200)).toBe(true);
+		store.set('report:' + id, JSON.stringify({ ...snapshot, expiresAt: '2000-01-01T00:00:00Z' }));
+		expect(await readSnapshot(id)).toBeNull();
+	});
+	it('refuses stale submissions, missing reports and malformed preview ids', async () => {
+		await expect(share('old')).resolves.toMatchObject({ status: 409 });
+		clearInMemoryScanCache();
+		await expect(share()).resolves.toMatchObject({ status: 409 });
+		expect(store.size).toBe(0);
+		await expect(
+			getImage({ url: new URL('https://scanner.example/social.png?id=invalid') } as never)
+		).rejects.toMatchObject({ status: 404 });
 	});
 });

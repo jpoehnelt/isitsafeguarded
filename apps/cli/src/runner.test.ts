@@ -101,6 +101,25 @@ describe('runCli', () => {
 		expect(out).toContain('Score: 25/100');
 	});
 
+	it('applies the CI threshold to the audit score even when a site earns the bonus', async () => {
+		const code = await Effect.runPromise(
+			runCli(['https://bonus.example', '--fail-under', '80'], {
+				version: '0.1.0',
+				isTty: false,
+				stdout: () => undefined,
+				stderr: () => undefined,
+				scan: () =>
+					Effect.succeed({
+						...makeReport('https://bonus.example', 40),
+						baseScore: 40,
+						score: 1000,
+						maxScore: 1000
+					})
+			})
+		);
+		expect(code).toBe(1);
+	});
+
 	it('returns 2 on invalid args or scanner errors', async () => {
 		let err = '';
 		const badArgs = await Effect.runPromise(

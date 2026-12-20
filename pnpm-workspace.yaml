@@ -16,6 +16,7 @@ catalog:
   '@fontsource-variable/geist': ^5.3.1
   '@fontsource/jetbrains-mono': ^5.3.1
   '@lucide/svelte': ^1.90.0
+  '@napi-rs/canvas': ^1.2.1
   '@sveltejs/adapter-cloudflare': ^10.0.0
   '@sveltejs/kit': ^3.5.2
   '@sveltejs/vite-plugin-svelte': ^7.3.3
@@ -27,6 +28,7 @@ catalog:
   cheerio: 1.2.0
   effect: 4.2.1
   esbuild: 0.28.2
+  fast-png: ^8.0.0
   oxfmt: ^0.80.0
   oxlint: 1.97.0
   oxlint-tsgolint: 7.0.2009
@@ -46,6 +48,6 @@ onlyBuiltDependencies:
   - workerd
 
 overrides:
-  effect: 4.2.1
-  alchemy: 2.0.0-beta.88
   '@alchemy.run/cloudflare': 2.0.0-beta.88
+  alchemy: 2.0.0-beta.88
+  effect: 4.2.1

@@ -100,7 +100,7 @@ Optional legacy config exists for Claude Code.
 		expect(page.ordering).toBe('no-agent-docs');
 	});
 
-	it('aggregates worst ordering across crawled pages', () => {
+	it('uses linked instructions when the requested page has no ordering', () => {
 		const home = auditPageHarnesses({
 			url: 'https://acme.example/',
 			content: '<html><body><h1>Acme</h1></body></html>',
@@ -206,5 +206,83 @@ Optional legacy config exists for Claude Code.
 		expect(summary.detectedOpenHarnesses).toEqual([]);
 		expect(summary.status).toBe('claude-only');
 		expect(summary.firstDetectedHarness).toBe('Claude Code');
+	});
+});
+
+describe('installation priority', () => {
+	function page(content: string, source: 'homepage' | 'docs' | 'llms-txt' = 'homepage', path = '') {
+		return auditPageHarnesses({
+			url: 'https://example.com/' + path,
+			content,
+			contentType: source === 'llms-txt' ? 'markdown' : 'html',
+			source
+		});
+	}
+
+	it('keeps an open default when linked HTML and Markdown mention Claude first', () => {
+		const guide = page(`<h1>MCP setup</h1>
+			<div role="tablist"><button role="tab" aria-selected="true">ChatGPT &amp; Codex</button>
+			<button role="tab">Claude Code</button></div>`);
+		const linked = page('Claude Code, Codex CLI and OpenCode', 'docs', 'skills');
+		const summary = aggregateHarnessAudit([guide, linked, { ...linked, url: linked.url + '.md' }]);
+		expect(summary.status).toBe('open-first');
+		expect(summary.defaultTabHarness).toBe('ChatGPT & Codex');
+		expect(summary.claudeFirstPages).toBe(2);
+	});
+
+	it('uses the selected tab over the first tab, an earlier mention and a competing button', () => {
+		const guide = page(`<button>Add to Claude</button><div role="tablist">
+			<button role="tab" class="data-[state=active]:bold" aria-selected="false">Claude Code</button>
+			<button role="tab" aria-selected="true">OpenCode</button></div>`);
+		expect(guide.ordering).toBe('open-first');
+		expect(guide.tabGroups[0]?.claudeFirst).toBe(false);
+		expect(guide.claudeCtas).toHaveLength(1);
+	});
+
+	it('respects an active Claude tab after an open tab even with no spaces between labels', () => {
+		const guide = page(
+			'<div role="tablist"><button role="tab">Codex</button><button role="tab" aria-selected="true">Claude</button></div>'
+		);
+		expect(guide.ordering).toBe('claude-first');
+		expect(guide.tabGroups[0]?.claudeFirst).toBe(true);
+	});
+
+	it('gives a neutral installation tab priority over a later Claude option', () => {
+		const guide = page(
+			'<div role="tablist"><button role="tab">Any agent</button> <button role="tab">Claude Code</button> <button role="tab">Codex</button></div>'
+		);
+		expect(guide.ordering).toBe('open-first');
+	});
+
+	it('uses install actions ahead of incidental mentions in either direction', () => {
+		expect(page('Use Codex CLI for MCP. <a href="claude://install">Install</a>').ordering).toBe(
+			'claude-first'
+		);
+		expect(page('Supports Claude Code. <button>Open in Codex</button>').ordering).toBe(
+			'open-first'
+		);
+	});
+
+	it('uses the first setup action in HTML and Markdown', () => {
+		expect(page('<a href="/codex">Open in Codex</a><button>Add to Claude</button>').ordering).toBe(
+			'open-first'
+		);
+		expect(
+			page('Codex CLI. [Install in Claude](claude://install) [Open in Codex](/start)', 'llms-txt')
+				.ordering
+		).toBe('claude-first');
+	});
+
+	it('keeps an ordered guide ahead of incidental linked evidence', () => {
+		const guide = page('MCP setup with OpenCode, then Claude Code.');
+		const index = page('Claude Code integration', 'llms-txt', 'llms.txt');
+		expect(aggregateHarnessAudit([index, guide]).status).toBe('open-first');
+	});
+
+	it('falls back to an install control when the starting page has no ordering', () => {
+		const home = page('Welcome');
+		const index = page('Claude Desktop', 'llms-txt', 'llms.txt');
+		const setup = page('<button>Open in Codex</button> or use Claude Desktop.', 'docs', 'setup');
+		expect(aggregateHarnessAudit([home, index, setup]).status).toBe('open-first');
 	});
 });

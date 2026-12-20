@@ -8,6 +8,7 @@
 	let {
 		report,
 		query,
+		shared = false,
 		cacheInfo = null
 	}: {
 		report: ScanReport;
@@ -17,8 +18,25 @@
 			readonly includeCrawl: boolean;
 			readonly maxPages: number;
 		};
+		shared?: boolean;
 		cacheInfo?: ScanCacheMeta | null;
 	} = $props();
+
+	let canShare = $state(false);
+	let shareFailed = $state(false);
+	$effect(() => {
+		canShare = typeof navigator.share === 'function';
+	});
+	async function share() {
+		try {
+			await navigator.share({
+				title: document.title,
+				url: window.location.origin + window.location.pathname
+			});
+		} catch (error) {
+			if (!(error instanceof DOMException && error.name === 'AbortError')) shareFailed = true;
+		}
+	}
 
 	const SEGMENTS = Array.from({ length: 20 }, (_, i) => i);
 
@@ -46,13 +64,13 @@
 				: 'Exposed'
 	);
 
-	const jsonUrl = $derived.by(() => {
+	const reportParams = $derived.by(() => {
 		const params = new URLSearchParams();
 		params.set('url', query?.url || report.finalUrl);
 		if (query && !query.includeProbes) params.set('probes', '0');
 		if (query && !query.includeCrawl) params.set('crawl', '0');
 		if (query) params.set('maxPages', String(query.maxPages));
-		return `/api/scan?${params.toString()}`;
+		return params.toString();
 	});
 
 	const cachedAtLabel = $derived.by(() => {
@@ -74,15 +92,19 @@
 </script>
 
 <section class={`border-t-4 pt-4 ${topBorderClass}`} aria-labelledby="score-heading">
-	<div class={`inline-block px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wide ${verdictPillClass}`}>
+	<div
+		class={`inline-block px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wide ${verdictPillClass}`}
+	>
 		{verdictText} · Grade {report.grade}
 	</div>
 
 	<div class="mt-4 flex items-baseline gap-1.5">
 		<span class="font-mono text-6xl font-bold leading-none tracking-tighter">
-			{report.score}
+			{report.score.toLocaleString('en-US')}
 		</span>
-		<span class="font-mono text-base text-muted-foreground">/{report.maxScore}</span>
+		<span class="font-mono text-base text-muted-foreground"
+			>{report.score === 1000 ? 'points' : '/' + report.maxScore}</span
+		>
 	</div>
 
 	<div class="mt-4 space-y-2">
@@ -91,19 +113,65 @@
 				href={report.finalUrl}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="inline-flex items-center gap-1 hover:underline hover:underline-offset-4"
+				class="inline-flex max-w-full items-center gap-1 hover:underline hover:underline-offset-4"
 			>
-				<span>{report.finalUrl}</span>
+				<span class="min-w-0">{report.finalUrl}</span>
 				<ExternalLink class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
 			</a>
 		</h2>
-		<p class="text-xs leading-relaxed text-muted-foreground">{report.summary}</p>
+		{#if report.score === 1000}
+			<p class="text-sm font-medium">Harness bonus · No Claude mentions found</p>
+			<p class="text-xs text-muted-foreground">
+				Base score {report.baseScore}/100 · Grade {report.grade}
+			</p>
+		{/if}
+		<p class="text-sm leading-relaxed text-muted-foreground">{report.summary}</p>
 		<p class="font-mono text-[11px] text-muted-foreground">
 			{report.crawledUrls.length} page{report.crawledUrls.length === 1 ? '' : 's'} · {report.durationMs}
 			ms{#if cachedAtLabel}<br />Cached {cachedAtLabel}{/if}
 		</p>
 	</div>
 
+	<div class="mt-4 flex flex-wrap gap-2">
+		{#if shared}
+			<CopyButton
+				value={() => window.location.origin + window.location.pathname}
+				label="Copy link"
+				class="h-11"
+			/>
+			{#if canShare}
+				<Button type="button" class="h-11" variant="secondary" onclick={share}>Share</Button>
+			{/if}
+		{:else if query}
+			<form method="POST" action={'?/share&' + reportParams} aria-describedby="share-note">
+				<input type="hidden" name="url" value={query.url} />
+				<input type="hidden" name="scannedAt" value={report.scannedAt} />
+				<input type="hidden" name="probes" value={query.includeProbes ? '1' : '0'} />
+				<input type="hidden" name="crawl" value={query.includeCrawl ? '1' : '0'} />
+				<input type="hidden" name="maxPages" value={query.maxPages} />
+				<Button type="submit" class="h-11">Share result</Button>
+			</form>
+			<Button
+				type="submit"
+				form="scan-form"
+				name="refresh"
+				value="1"
+				variant="secondary"
+				class="h-11">Rescan</Button
+			>
+			<a
+				href={'/api/scan?' + reportParams}
+				class={buttonVariants({ variant: 'secondary', class: 'h-11' })}>JSON</a
+			>
+		{/if}
+	</div>
+	{#if !shared}
+		<p id="share-note" class="mt-2 text-xs leading-relaxed text-muted-foreground">
+			Anyone with the link can see the full URL and report for 30 days.
+		</p>
+	{:else if shareFailed}
+		<p role="status" class="mt-2 text-sm">Use Copy link to share this scan.</p>
+	{/if}
 	<dl class="mt-6 space-y-4 border-t border-border pt-4">
 		{#each pillarMeters as { pillar, litCount, litClass } (pillar.id)}
 			<div>
@@ -123,9 +191,7 @@
 					aria-label={pillar.label}
 				>
 					{#each SEGMENTS as idx (`${pillar.id}-seg-${idx}`)}
-						<span
-							class={`h-2.5 ${idx < litCount ? litClass : 'bg-secondary'}`}
-						></span>
+						<span class={`h-2.5 ${idx < litCount ? litClass : 'bg-secondary'}`}></span>
 					{/each}
 				</div>
 				<div
@@ -144,13 +210,19 @@
 		aria-label="Report sections"
 		class="mt-6 hidden flex-col gap-1.5 border-t border-border pt-4 font-mono text-xs text-muted-foreground lg:flex"
 	>
-		<a href="#checks-heading" class="hover:text-foreground hover:underline hover:underline-offset-4">
+		<a
+			href="#checks-heading"
+			class="hover:text-foreground hover:underline hover:underline-offset-4"
+		>
 			Checks
 		</a>
 		<a href="#bots-heading" class="hover:text-foreground hover:underline hover:underline-offset-4">
 			Bot enforcement
 		</a>
-		<a href="#harness-heading" class="hover:text-foreground hover:underline hover:underline-offset-4">
+		<a
+			href="#harness-heading"
+			class="hover:text-foreground hover:underline hover:underline-offset-4"
+		>
 			Harness priority
 		</a>
 		{#if report.remediations.length > 0}
@@ -162,37 +234,4 @@
 			</a>
 		{/if}
 	</nav>
-
-	<div class="mt-6 flex flex-wrap gap-2 border-t border-border pt-4">
-		{#if cacheInfo?.hit}
-			<Button
-				type="submit"
-				form="scan-form"
-				name="refresh"
-				value="1"
-				size="sm"
-				variant="secondary"
-				class="font-mono text-xs font-medium"
-			>
-				Rescan
-			</Button>
-		{/if}
-		<CopyButton
-			value={() => (typeof window !== 'undefined' ? window.location.href : report.finalUrl)}
-			label="Copy link"
-			size="sm"
-			variant="secondary"
-			class="font-mono text-xs font-medium"
-		/>
-		<a
-			href={jsonUrl}
-			class={buttonVariants({
-				variant: 'secondary',
-				size: 'sm',
-				class: 'font-mono text-xs font-medium'
-			})}
-		>
-			JSON
-		</a>
-	</div>
 </section>

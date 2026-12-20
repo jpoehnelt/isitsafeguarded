@@ -1,3 +1,4 @@
+import { socialFont } from './social-font.js';
 import { fileURLToPath } from 'node:url';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -6,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	define: socialFont(),
 	plugins: [
 		tailwindcss(),
 		sveltekit({

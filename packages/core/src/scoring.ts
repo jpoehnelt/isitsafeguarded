@@ -21,6 +21,7 @@ export interface ScoringInput {
 }
 
 export interface ScoringOutput {
+	readonly baseScore: number;
 	readonly score: number;
 	readonly maxScore: number;
 	readonly grade: ScanGrade;
@@ -336,99 +337,46 @@ function scoreHeadersMeta(headersMeta: HeadersMetaAnalysis, robots: RobotsAnalys
 }
 
 function scoreHarnessPriority(audit: HarnessAuditSummary): CheckResult {
-	const maxScore = 20;
-	const details: Array<string> = [];
-
-	if (audit.firstDetectedHarness !== null) {
-		details.push(`First detected harness: ${audit.firstDetectedHarness}`);
+	const page = audit.pages.find((p) => p.url === audit.priorityPageUrl);
+	const details: string[] = [];
+	if (page) {
+		const basis =
+			page.orderingSignal === 'tab'
+				? 'Default tab “' + page.defaultTabHarness + '”'
+				: page.orderingSignal === 'install'
+					? 'First install action'
+					: 'Order of mentions';
+		details.push(basis + ' on ' + page.url);
 	}
-	if (audit.defaultTabHarness !== null) {
-		details.push(`Default install tab: ${audit.defaultTabHarness}`);
-	}
-
-	for (const group of audit.tabGroups) {
-		if (group.claudeFirst) {
-			details.push(
-				`Claude-first tabs on ${group.pageUrl}: [${group.items.join(', ')}]${group.activeItem ? ` (active: ${group.activeItem})` : ''}`
-			);
-		}
-	}
-	for (const page of audit.pages) {
-		if (page.ordering === 'claude-only' || page.ordering === 'claude-first') {
-			details.push(
-				`${page.url}: ${page.ordering} (Claude: ${page.claudeSignals.join(', ') || 'none'}; Open: ${page.openHarnessSignals.join(', ') || 'none'})`
-			);
-		}
-	}
-
-	if (audit.status === 'no-agent-docs') {
-		return {
-			id: 'mcp-harness-priority',
-			category: 'harness-neutrality',
-			title: 'MCP and agent-harness priority',
-			status: 'pass',
-			score: maxScore,
-			maxScore,
-			summary: 'No Claude-specific MCP or agent setup instructions found across scanned pages.',
-			details: [`Scanned ${audit.pagesScanned} page(s).`]
-		};
-	}
-
-	if (audit.status === 'open-only') {
-		return {
-			id: 'mcp-harness-priority',
-			category: 'harness-neutrality',
-			title: 'MCP and agent-harness priority',
-			status: 'pass',
-			score: maxScore,
-			maxScore,
-			summary:
-				'Agent and MCP docs reference only open-source harnesses or vendor-neutral standards.',
-			details:
-				audit.detectedOpenHarnesses.length > 0
-					? [`Open harnesses: ${audit.detectedOpenHarnesses.join(', ')}`]
-					: [`Standards: ${audit.detectedOpenStandards.join(', ')}`]
-		};
-	}
-
-	if (audit.status === 'open-first') {
-		return {
-			id: 'mcp-harness-priority',
-			category: 'harness-neutrality',
-			title: 'MCP and agent-harness priority',
-			status: 'pass',
-			score: 16,
-			maxScore,
-			summary: 'Open-source harnesses or vendor-neutral configs appear before Claude.',
-			details: [
-				`Open harnesses: ${audit.detectedOpenHarnesses.join(', ') || 'none'}`,
-				`Claude patterns also present: ${audit.detectedClaudePatterns.join(', ') || 'none'}`
-			]
-		};
-	}
-
-	if (audit.status === 'claude-first') {
-		return {
-			id: 'mcp-harness-priority',
-			category: 'harness-neutrality',
-			title: 'MCP and agent-harness priority',
-			status: 'warn',
-			score: 7,
-			maxScore,
-			summary: 'Claude is listed first or set as the default tab ahead of open-source harnesses.',
-			details
-		};
-	}
-
+	const [score, status, summary] = (
+		{
+			'no-agent-docs': [20, 'pass', 'No harness ordering detected on the scanned pages.'],
+			'open-only': [
+				20,
+				'pass',
+				'This page shows an open harness or generic setup without a Claude setup.'
+			],
+			'open-first': [
+				16,
+				'pass',
+				'This page gives an open harness or generic setup priority over Claude.'
+			],
+			'claude-first': [
+				7,
+				'warn',
+				'This page gives Claude priority over an open harness or generic setup.'
+			],
+			'claude-only': [0, 'fail', 'This page shows a Claude setup without an open alternative.']
+		} as const
+	)[audit.status];
 	return {
 		id: 'mcp-harness-priority',
 		category: 'harness-neutrality',
 		title: 'MCP and agent-harness priority',
-		status: 'fail',
-		score: 0,
-		maxScore,
-		summary:
-			'Agent or MCP setup instructions mention Claude without open-source harness alternatives.',
+		score,
+		status,
+		summary,
+		maxScore: 20,
 		details
 	};
 }
@@ -593,6 +541,14 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 	const rawMax = botBlockingMax + harnessMax;
 	const normalizedScore = rawMax > 0 ? Math.round((rawTotal / rawMax) * 100) : 0;
 
+	// The bonus changes the headline score only. Keep the grade, verdict and
+	// CI threshold grounded in the actual bot and documentation checks.
+	const { pages } = input.harnessAudit;
+	const bonus =
+		pages.some((p) => p.openHarnessSignals.length || p.otherProprietarySignals.length) &&
+		pages.every(
+			(p) => p.mentionsClaude === false && !p.claudeSignals.length && !p.claudeCtas.length
+		);
 	const grade = computeGrade(normalizedScore);
 	const verdict = computeVerdict({
 		score: normalizedScore,
@@ -663,16 +619,12 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 		});
 	}
 
-	const summary =
-		verdict === 'safeguarded'
-			? 'Site blocks Anthropic bots and avoids prioritizing Claude over open-source harnesses.'
-			: verdict === 'partial'
-				? 'Site has partial Anthropic bot restrictions or still surfaces Claude ahead of open-source harnesses.'
-				: 'Site allows Anthropic bots or prioritizes Claude without open-source harness alternatives.';
+	const summary = [robotsCheck.summary, harnessCheck.summary].join(' ');
 
 	return {
-		score: normalizedScore,
-		maxScore: 100,
+		score: bonus ? 1000 : normalizedScore,
+		baseScore: normalizedScore,
+		maxScore: bonus ? 1000 : 100,
 		grade,
 		verdict,
 		summary,

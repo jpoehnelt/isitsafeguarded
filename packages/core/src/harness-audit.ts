@@ -26,14 +26,23 @@ const OPEN_ORDERING_STANDARD_IDS = new Set([
 ]);
 
 const HARNESS_TAB_LABEL_REGEX =
-	/\b(?:claude(?:\s+code|\s+desktop|\.ai)?|anthropic|opencode|codex(?:\s+cli)?|goose|cline|roo\s*code|aider|continue|zed|gemini(?:\s+cli)?|kilo\s*code|openhands|crush|pi(?:-coding-agent|\.dev)?|amp|cursor|windsurf|copilot|vs\s*code|chatgpt|generic|mcp\.json|other)\b/i;
+	/\b(?:claude(?:\s+code|\s+desktop|\.ai)?|anthropic|opencode|codex(?:\s+cli)?|goose|cline|roo\s*code|aider|continue|zed|gemini(?:\s+cli)?|kilo\s*code|openhands|crush|pi(?:-coding-agent|\.dev)?|amp|cursor|windsurf|copilot|vs\s*code|chatgpt|any agent|generic|mcp\.json|other)\b/i;
 
 const OPEN_HARNESS_LABEL_REGEX =
 	/\b(?:opencode|codex(?:\s+cli)?|goose|cline|roo\s*code|aider|continue|zed|gemini(?:\s+cli)?|kilo\s*code|openhands|crush|pi(?:-coding-agent|\.dev)?)\b/i;
 
 const CLAUDE_LABEL_REGEX = /\bclaude\b/i;
 
-const CLAUDE_CTA_TEXT_REGEX = /\b(?:add|install|open|connect)\s+(?:to|in)\s+claude\b/i;
+const INSTALL_LABEL = /\b(?:add|install|open|connect)\s+(?:to|in)\s+(.+)/i;
+const NEUTRAL_TAB = /^(?:any agent|generic(?: mcp)?|\.?mcp\.json)$/i;
+type Preference = 'claude' | 'open';
+
+function tabPreference(label: string): Preference | undefined {
+	if (CLAUDE_LABEL_REGEX.test(label)) return 'claude';
+	if (OPEN_HARNESS_LABEL_REGEX.test(label) || NEUTRAL_TAB.test(label)) return 'open';
+	return undefined;
+}
+
 const CLAUDE_CTA_HREF_REGEX = /^(?:claude:\/\/|https?:\/\/claude\.ai\/(?:new|settings|install))/i;
 
 function normalizeWhitespace(value: string): string {
@@ -116,11 +125,11 @@ function pickFirstDetectedHarness(input: {
 }
 
 function isTabActive($el: ReturnType<cheerio.CheerioAPI>): boolean {
-	if ($el.attr('aria-selected') === 'true') return true;
+	const selected = $el.attr('aria-selected');
+	if (selected !== undefined) return selected === 'true';
 	if ($el.attr('data-state') === 'active') return true;
 	if ($el.attr('data-active') === 'true') return true;
-	const cls = $el.attr('class') ?? '';
-	return /\bactive\b/i.test(cls);
+	return $el.hasClass('active');
 }
 
 function extractTabGroups($: cheerio.CheerioAPI, pageUrl: string): ReadonlyArray<TabGroupFinding> {
@@ -129,7 +138,8 @@ function extractTabGroups($: cheerio.CheerioAPI, pageUrl: string): ReadonlyArray
 
 	$('[role="tablist"], [data-tabs], .tabs').each((_, container) => {
 		const $container = $(container);
-		const candidates = $container.find('[role="tab"], button, li, a').toArray();
+		const tabs = $container.find('[role="tab"]');
+		const candidates = (tabs.length ? tabs : $container.find('button, li, a')).toArray();
 		const items: Array<{ label: string; active: boolean }> = [];
 
 		for (const node of candidates) {
@@ -152,11 +162,8 @@ function extractTabGroups($: cheerio.CheerioAPI, pageUrl: string): ReadonlyArray
 
 		const firstItem = items[0]?.label ?? '';
 		const activeItem = items.find((item) => item.active)?.label ?? null;
-		const hasOpenAlternative = items.some((item) => OPEN_HARNESS_LABEL_REGEX.test(item.label));
-		const claudeFirst =
-			(CLAUDE_LABEL_REGEX.test(firstItem) ||
-				(activeItem !== null && CLAUDE_LABEL_REGEX.test(activeItem))) &&
-			hasOpenAlternative;
+		const hasOpenAlternative = items.some((item) => tabPreference(item.label) === 'open');
+		const claudeFirst = tabPreference(activeItem ?? firstItem) === 'claude' && hasOpenAlternative;
 
 		findings.push({
 			pageUrl,
@@ -171,56 +178,39 @@ function extractTabGroups($: cheerio.CheerioAPI, pageUrl: string): ReadonlyArray
 	return findings;
 }
 
-function extractClaudeCtasFromHtml(
-	$: cheerio.CheerioAPI,
-	pageUrl: string
-): ReadonlyArray<ClaudeCtaFinding> {
-	const findings: Array<ClaudeCtaFinding> = [];
+function extractInstallActions(input: AuditPageInput, $?: cheerio.CheerioAPI) {
+	const claudeCtas: Array<ClaudeCtaFinding> = [];
 	const seen = new Set<string>();
+	let first: Preference | undefined;
 
-	$('a, button').each((_, el) => {
-		const $el = $(el);
-		const label = normalizeWhitespace($el.text());
-		const href = $el.attr('href')?.trim() ?? null;
-		const matchesText = CLAUDE_CTA_TEXT_REGEX.test(label);
-		const matchesHref = href !== null && CLAUDE_CTA_HREF_REGEX.test(href);
-		if (!matchesText && !matchesHref) return;
-
-		const key = `${label.toLowerCase()}|${href ?? ''}`;
+	function record(label: string, href: string | null) {
+		const target = INSTALL_LABEL.exec(label)?.[1];
+		const claude =
+			(href && CLAUDE_CTA_HREF_REGEX.test(href)) || (target && /^claude\b/i.test(target));
+		if (!claude) {
+			if (target && OPEN_HARNESS_LABEL_REGEX.test(target)) first ??= 'open';
+			return;
+		}
+		first ??= 'claude';
+		const key = label.toLowerCase() + '|' + (href ?? '');
 		if (seen.has(key)) return;
 		seen.add(key);
-
-		findings.push({
-			pageUrl,
-			label: label.length > 0 ? label : (href ?? 'Claude link'),
-			href
-		});
-	});
-
-	return findings;
-}
-
-function extractClaudeCtasFromMarkdown(
-	content: string,
-	pageUrl: string
-): ReadonlyArray<ClaudeCtaFinding> {
-	const findings: Array<ClaudeCtaFinding> = [];
-	const seen = new Set<string>();
-	const linkRegex = /\[([^\]]+)\]\(([^)\s]+)\)/g;
-	let match = linkRegex.exec(content);
-	while (match !== null) {
-		const label = normalizeWhitespace(match[1] ?? '');
-		const href = (match[2] ?? '').trim();
-		if (CLAUDE_CTA_TEXT_REGEX.test(label) || CLAUDE_CTA_HREF_REGEX.test(href)) {
-			const key = `${label.toLowerCase()}|${href}`;
-			if (!seen.has(key)) {
-				seen.add(key);
-				findings.push({ pageUrl, label, href });
-			}
-		}
-		match = linkRegex.exec(content);
+		claudeCtas.push({ pageUrl: input.url, label: label || href || 'Claude link', href });
 	}
-	return findings;
+
+	if ($) {
+		$('a, button').each((_, el) => {
+			record(
+				normalizeWhitespace($(el).text() || $(el).attr('aria-label') || ''),
+				$(el).attr('href')?.trim() ?? null
+			);
+		});
+	} else {
+		for (const match of input.content.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
+			record(normalizeWhitespace(match[1] ?? ''), match[2] ?? null);
+		}
+	}
+	return { first, claudeCtas };
 }
 
 function classifyPageOrdering(input: {
@@ -229,7 +219,7 @@ function classifyPageOrdering(input: {
 	readonly hasOpenSignals: boolean;
 	readonly firstClaudeOffset: number | null;
 	readonly firstOpenOffset: number | null;
-	readonly tabGroups: ReadonlyArray<TabGroupFinding>;
+	readonly preference: Preference | undefined;
 }): PageOrdering {
 	if (!input.hasAgentOrMcpContext) {
 		return 'no-agent-docs';
@@ -243,9 +233,7 @@ function classifyPageOrdering(input: {
 	if (!input.hasClaudeSignals && !input.hasOpenSignals) {
 		return 'no-agent-docs';
 	}
-	if (input.tabGroups.some((group) => group.claudeFirst)) {
-		return 'claude-first';
-	}
+	if (input.preference) return input.preference === 'claude' ? 'claude-first' : 'open-first';
 	if (input.firstClaudeOffset !== null && input.firstOpenOffset !== null) {
 		return input.firstClaudeOffset < input.firstOpenOffset ? 'claude-first' : 'open-first';
 	}
@@ -262,14 +250,14 @@ export interface AuditPageInput {
 export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 	let title = '';
 	let text = '';
+	let mentionsClaude = false;
 	let tabGroups: ReadonlyArray<TabGroupFinding> = [];
-	let claudeCtas: ReadonlyArray<ClaudeCtaFinding> = [];
+	const $ = input.contentType === 'html' ? cheerio.load(input.content) : undefined;
+	const { first: install, claudeCtas } = extractInstallActions(input, $);
 
-	if (input.contentType === 'html') {
-		const $ = cheerio.load(input.content);
+	if ($) {
 		title = normalizeWhitespace($('title').first().text());
 		tabGroups = extractTabGroups($, input.url);
-		claudeCtas = extractClaudeCtasFromHtml($, input.url);
 
 		const hrefs: Array<string> = [];
 		$('a[href]').each((_, el) => {
@@ -278,13 +266,21 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		});
 
 		$('script, style, noscript, svg').remove();
+		// Adjacent controls can otherwise become one word (e.g. "CodexClaude").
+		$('button, a, [role="tab"], p, li, div, h1, h2, h3, h4, pre, td, th, br').after(' ');
+		mentionsClaude =
+			/claude/i.test(title) ||
+			$('[alt], [aria-label], [title]')
+				.toArray()
+				.some((el) =>
+					['alt', 'aria-label', 'title'].some((key) => /claude/i.test($(el).attr(key) ?? ''))
+				);
 		const bodyText = normalizeWhitespace($('body').text() || $.root().text());
 		text = hrefs.length > 0 ? `${bodyText} ${hrefs.join(' ')}` : bodyText;
 	} else {
 		const headingMatch = /^#\s+(.+)$/m.exec(input.content);
 		title = headingMatch?.[1]?.trim() ?? '';
 		text = normalizeWhitespace(input.content);
-		claudeCtas = extractClaudeCtasFromMarkdown(input.content, input.url);
 	}
 
 	const claudeMatch = findMatchingPatterns(text, CLAUDE_PATTERNS);
@@ -302,15 +298,26 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 	].filter((offset): offset is number => offset !== null);
 	const firstOpenOffset = combinedOpenOffsets.length > 0 ? Math.min(...combinedOpenOffsets) : null;
 
+	const defaultTabHarness = tabGroups[0]?.activeItem ?? tabGroups[0]?.firstItem ?? null;
+	const tab = tabPreference(defaultTabHarness ?? '');
 	const hasAgentOrMcpContext =
+		tabGroups.length > 0 ||
+		install !== undefined ||
 		AGENT_CONTEXT_REGEX.test(text) ||
+		openHarnessMatch.labels.length > 0 ||
 		claudeMatch.labels.length > 0 ||
 		claudeCtas.length > 0 ||
 		openOrderingStandardMatch.labels.length > 0;
 
 	const hasOpenSignals =
-		openHarnessMatch.labels.length > 0 || openOrderingStandardMatch.labels.length > 0;
-	const hasClaudeSignals = claudeMatch.labels.length > 0 || claudeCtas.length > 0;
+		openHarnessMatch.labels.length > 0 ||
+		openOrderingStandardMatch.labels.length > 0 ||
+		tabGroups.some((group) => group.hasOpenAlternative) ||
+		install === 'open';
+	const hasClaudeSignals =
+		claudeMatch.labels.length > 0 ||
+		claudeCtas.length > 0 ||
+		tabGroups.some((group) => group.items.some((label) => CLAUDE_LABEL_REGEX.test(label)));
 
 	const ordering = classifyPageOrdering({
 		hasAgentOrMcpContext,
@@ -318,10 +325,8 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		hasOpenSignals,
 		firstClaudeOffset: claudeMatch.earliestOffset,
 		firstOpenOffset,
-		tabGroups
+		preference: tab ?? install
 	});
-
-	const defaultTabHarness = tabGroups[0]?.activeItem ?? tabGroups[0]?.firstItem ?? null;
 	const firstDetectedHarness = pickFirstDetectedHarness({
 		defaultTabHarness,
 		claude: claudeMatch,
@@ -334,6 +339,7 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		title,
 		source: input.source,
 		hasAgentOrMcpContext,
+		mentionsClaude: mentionsClaude || /claude/i.test(text),
 		claudeSignals: claudeMatch.labels,
 		openHarnessSignals: openHarnessMatch.labels,
 		openStandardSignals: openStandardMatch.labels,
@@ -344,6 +350,8 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		firstOpenOffset,
 		firstDetectedHarness,
 		defaultTabHarness,
+		orderingSignal:
+			ordering === 'no-agent-docs' ? undefined : tab ? 'tab' : install ? 'install' : 'text',
 		ordering
 	};
 }
@@ -353,7 +361,6 @@ export function aggregateHarnessAudit(pages: ReadonlyArray<PageHarnessAudit>): H
 	const claudeOnlyPages = agentDocsPages.filter((page) => page.ordering === 'claude-only').length;
 	const claudeFirstPages = agentDocsPages.filter((page) => page.ordering === 'claude-first').length;
 	const openFirstPages = agentDocsPages.filter((page) => page.ordering === 'open-first').length;
-	const openOnlyPages = agentDocsPages.filter((page) => page.ordering === 'open-only').length;
 
 	const claudeMentionsTotal = pages.reduce((sum, page) => sum + page.claudeSignals.length, 0);
 	const openHarnessMentionsTotal = pages.reduce(
@@ -371,47 +378,24 @@ export function aggregateHarnessAudit(pages: ReadonlyArray<PageHarnessAudit>): H
 	const claudeCtas = pages.flatMap((page) => page.claudeCtas);
 	const tabGroups = pages.flatMap((page) => page.tabGroups);
 
-	const orderedByPriority = [
-		...pages.filter((page) => page.source === 'homepage'),
-		...pages.filter((page) => page.source === 'llms-txt'),
-		...pages.filter((page) => page.source === 'docs')
-	];
-	const firstDetectedHarness =
-		orderedByPriority.find((page) => page.firstDetectedHarness !== null)?.firstDetectedHarness ??
-		null;
-	const defaultTabHarness =
-		orderedByPriority.find((page) => page.defaultTabHarness !== null)?.defaultTabHarness ?? null;
-
-	const entryClaudeOnly = pages.some(
-		(page) =>
-			(page.source === 'homepage' || page.source === 'llms-txt') && page.ordering === 'claude-only'
-	);
-
-	let status: PageOrdering;
-	if (agentDocsPages.length === 0) {
-		status = 'no-agent-docs';
-	} else if (
-		claudeOnlyPages > 0 &&
-		detectedOpenHarnesses.length === 0 &&
-		(entryClaudeOnly || (openFirstPages === 0 && openOnlyPages === 0))
-	) {
-		status = 'claude-only';
-	} else if (
-		claudeOnlyPages > 0 ||
-		claudeFirstPages > 0 ||
-		tabGroups.some((group) => group.claudeFirst)
-	) {
-		status = 'claude-first';
-	} else if (openFirstPages > 0) {
-		status = 'open-first';
-	} else {
-		status = 'open-only';
-	}
+	// The requested URL is labelled "homepage" even for a deep link. Only
+	// consult the crawl for ordering if the requested page has no preference.
+	const docs = agentDocsPages.filter((page) => page.source === 'docs');
+	const priority =
+		agentDocsPages.find((page) => page.source === 'homepage') ??
+		docs.find((page) => page.orderingSignal === 'tab') ??
+		docs.find((page) => page.orderingSignal === 'install') ??
+		docs.find((page) => page.ordering === 'open-first' || page.ordering === 'claude-first') ??
+		docs[0] ??
+		agentDocsPages[0];
 
 	return {
-		status,
-		firstDetectedHarness,
-		defaultTabHarness,
+		status: priority?.ordering ?? 'no-agent-docs',
+		priorityPageUrl: priority?.url,
+		firstDetectedHarness: priority
+			? priority.firstDetectedHarness
+			: (pages.find((p) => p.firstDetectedHarness)?.firstDetectedHarness ?? null),
+		defaultTabHarness: priority?.defaultTabHarness ?? null,
 		pagesScanned: pages.length,
 		agentDocsPages: agentDocsPages.length,
 		claudeOnlyPages,

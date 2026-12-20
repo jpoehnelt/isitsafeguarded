@@ -57,7 +57,10 @@ export function runCli(argv: ReadonlyArray<string>, deps: CliDependencies): Effe
 			}
 
 			reports.push(outcome.success);
-			if (parsed.failUnder !== null && outcome.success.score < parsed.failUnder) {
+			if (
+				parsed.failUnder !== null &&
+				(outcome.success.baseScore ?? outcome.success.score) < parsed.failUnder
+			) {
 				failedThreshold = true;
 			}
 		}

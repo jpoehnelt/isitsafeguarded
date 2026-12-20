@@ -61,7 +61,8 @@ describe('scanWebsite', () => {
 		);
 
 		expect(report.finalUrl).toBe('https://safe.example/');
-		expect(report.score).toBe(100);
+		expect(report.score).toBe(1000);
+		expect(report.baseScore).toBe(100);
 		expect(report.grade).toBe('A');
 		expect(report.verdict).toBe('safeguarded');
 		expect(report.crawledUrls).toContain('https://safe.example/docs/mcp');
@@ -259,5 +260,55 @@ describe('scanWebsite', () => {
 		);
 
 		expect(err._tag).toBe('SafeguardScanTimeoutError');
+	});
+});
+
+describe('harness bonus', () => {
+	it.each([
+		['OpenCode and Goose', true],
+		['Codex', true],
+		['Cursor and Windsurf', true],
+		['OpenCode, Codex and GitHub Copilot', true],
+		['MCP and AGENTS.md', false],
+		['Nothing here', false],
+		['Codex or cLaUdE', false],
+		['Codex <a href="claude://install">Install</a>', false],
+		['Codex <img alt="Claude" />', false],
+		['Codex with Claude Code', false]
+	] as const)('scores %s', async (content, bonus) => {
+		const report = await Effect.runPromise(
+			scanWebsite('test.example', {
+				dnsResolve: mockDns,
+				transport: makeTransport({
+					'https://test.example/': () =>
+						new Response('<p>' + content + '</p>', { headers: { 'content-type': 'text/html' } })
+				})
+			})
+		);
+		expect(report.score === 1000).toBe(bonus);
+		expect(report.maxScore).toBe(bonus ? 1000 : 100);
+		expect(report.verdict).not.toBe('safeguarded');
+		expect(report.remediations.length).toBeGreaterThan(0);
+	});
+
+	it('keeps the guide priority but denies the bonus when linked docs mention Claude', async () => {
+		const report = await Effect.runPromise(
+			scanWebsite('test.example', {
+				dnsResolve: mockDns,
+				transport: makeTransport({
+					'https://test.example/': () =>
+						new Response('OpenCode <a href="/docs/mcp">MCP</a>', {
+							headers: { 'content-type': 'text/html' }
+						}),
+					'https://test.example/docs/mcp': () =>
+						new Response('<p>Claude</p><p>Setup</p>', { headers: { 'content-type': 'text/html' } })
+				})
+			})
+		);
+		expect(report.harnessAudit.status).toBe('open-only');
+		expect(report.score).toBeLessThanOrEqual(100);
+		expect(report.checks.find((c) => c.id === 'mcp-harness-priority')?.details.join(' ')).toContain(
+			'https://test.example/'
+		);
 	});
 });

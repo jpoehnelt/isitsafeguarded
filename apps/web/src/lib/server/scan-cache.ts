@@ -102,7 +102,7 @@ export async function buildScanCacheKey(
 	options: ScanCacheKeyOptions
 ): Promise<string> {
 	const payload = JSON.stringify({
-		v: 1,
+		v: 2,
 		url: canonicalUrl,
 		includeProbes: options.includeProbes,
 		includeCrawl: options.includeCrawl,
@@ -112,7 +112,7 @@ export async function buildScanCacheKey(
 	const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
 		''
 	);
-	return `scan:v1:${hex}`;
+	return `scan:v2:${hex}`;
 }
 
 function setL1Entry(key: string, record: CachedScanRecord): void {

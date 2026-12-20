@@ -60,7 +60,7 @@
 						{#if check.details.length > 0 && !REDUNDANT_DETAIL_CHECK_IDS.has(check.id)}
 							<ul class="mt-2 space-y-1 border-l-2 border-border pl-3 font-mono text-xs text-muted-foreground">
 								{#each check.details as detail, i (`${check.id}-${i}`)}
-									<li class="break-words">{detail}</li>
+									<li class="wrap-anywhere">{detail}</li>
 								{/each}
 							</ul>
 						{/if}
