@@ -50,7 +50,7 @@ Flags:
 Infrastructure is declared in `apps/web/alchemy.run.ts`:
 
 - Production stage: `prod`
-- Account: `9cfedefc6185f3dad8ab91241b401135` (`jpoehnelt`)
+- Account: `dac70684630d6546de7e1d302bb0dca8` (Benchcut Logic)
 - Domain: `isitsafeguarded.com` (read-only zone check; never mutates the zone)
 - Remote state: `Cloudflare.state()` for `prod`, disposable local `.alchemy/` state otherwise
 - Worker: `isitsafeguarded-web` over `@sveltejs/adapter-cloudflare` output (`./worker.ts`)

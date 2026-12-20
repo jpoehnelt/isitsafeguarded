@@ -4,7 +4,7 @@
  * Declares the Cloudflare Worker over the @sveltejs/adapter-cloudflare 10 output
  * in `.cloudflare/output/v1/workers/default` (`main: './worker.ts'`).
  *
- * - Production (`--stage prod`) pins Justin Poehnelt's personal Cloudflare account,
+ * - Production (`--stage prod`) pins the Benchcut Logic Cloudflare account,
  *   checks read-only that the `isitsafeguarded.com` zone exists (never adopting or
  *   mutating the zone), stores state remotely via `Cloudflare.state()`, provisions
  *   the scan cache KV namespace, per-IP and per-target rate-limit bindings, a
@@ -32,7 +32,7 @@ import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 
 export const PRODUCTION_STAGE = 'prod';
-export const PRODUCTION_ACCOUNT_ID = '9cfedefc6185f3dad8ab91241b401135';
+export const PRODUCTION_ACCOUNT_ID = 'dac70684630d6546de7e1d302bb0dca8';
 export const PRODUCTION_DOMAIN = 'isitsafeguarded.com';
 export const PRODUCTION_SITE_URL = `https://${PRODUCTION_DOMAIN}`;
 export const PRODUCTION_WORKER_NAME = 'isitsafeguarded-web';

@@ -36,7 +36,7 @@ jobs:
       - name: Deploy production stack with Alchemy
         working-directory: apps/web
         env:
-          CLOUDFLARE_ACCOUNT_ID: '9cfedefc6185f3dad8ab91241b401135'
+          CLOUDFLARE_ACCOUNT_ID: 'dac70684630d6546de7e1d302bb0dca8'
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         shell: bash
         run: |
