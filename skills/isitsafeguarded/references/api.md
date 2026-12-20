@@ -67,33 +67,31 @@ Error responses return `{"code":"<string>","message":"<string>"}` with `Cache-Co
 
 ## ScanReport fields
 
-| Field                            | Type                                    | Description                                                                                                                                                      |
-| -------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `inputUrl`, `finalUrl`, `origin` | string                                  | Requested URL, final URL after redirects, and origin.                                                                                                            |
-| `scannedAt`                      | string                                  | ISO-8601 completion timestamp.                                                                                                                                   |
-| `durationMs`                     | number                                  | Elapsed scan duration in milliseconds.                                                                                                                           |
-| `score`, `maxScore`              | number                                  | Headline score and maximum (`100`, or `1000` when the no-Claude harness bonus applies).                                                                          |
-| `baseScore`                      | number                                  | Regular score from `0` to `100` used for `grade`, `verdict`, and CLI thresholds.                                                                                 |
-| `grade`                          | `A` \| `B` \| `C` \| `D` \| `F`         | `A` (90+), `B` (80+), `C` (65+), `D` (45+), `F` (below 45).                                                                                                      |
-| `verdict`                        | `safeguarded` \| `partial` \| `exposed` | `safeguarded` requires `baseScore >= 80` and passing `robots-txt-bots` and `mcp-harness-priority`.                                                               |
-| `summary`                        | string                                  | Combined summary from the `robots.txt` and harness priority checks.                                                                                              |
-| `pillars`                        | array                                   | Scores for `bot-blocking` (60 max) and `harness-neutrality` (40 max).                                                                                            |
-| `checks`                         | array                                   | Individual check results with `id`, `status`, `score`, `maxScore`, `summary`, and `details`.                                                                     |
-| `robots`                         | object                                  | Parsed `robots.txt` result, per-bot status, and `contentSignals`.                                                                                                |
-| `probes`                         | array                                   | Live Anthropic `User-Agent` probe outcomes (`blocked`, `challenged`, `allowed`, `inconclusive`, `error`).                                                        |
-| `headersMeta`                    | object                                  | `X-Robots-Tag`, HTML `<meta>`, `tdmrep.json`, `/ai.txt`, and `/llms.txt` findings.                                                                               |
-| `harnessAudit`                   | object                                  | `status`, `priorityPageUrl`, `firstDetectedHarness`, `defaultTabHarness`, detected harnesses, standards, Claude patterns, CTAs, tab groups, and per-page audits. |
-| `crawledUrls`                    | array                                   | Unique URLs inspected during the scan.                                                                                                                           |
-| `remediations`                   | array                                   | Prioritized fixes with `id`, `priority`, `title`, `summary`, `language`, and copy-paste `snippet`.                                                               |
-| `warnings`                       | array                                   | Non-fatal fetch errors from optional endpoints or crawled pages.                                                                                                 |
+| Field                            | Type   | Description                                                                                                                                                      |
+| -------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inputUrl`, `finalUrl`, `origin` | string | Requested URL, final URL after redirects, and origin.                                                                                                            |
+| `scannedAt`                      | string | ISO-8601 completion timestamp.                                                                                                                                   |
+| `durationMs`                     | number | Elapsed scan duration in milliseconds.                                                                                                                           |
+| `score`, `maxScore`              | number | Headline score and maximum (`100`, or `1000` when the no-Claude harness bonus applies).                                                                          |
+| `baseScore`                      | number | Sum of both pillar scores, from 0 to 100.                                                                                                                        |
+| `summary`                        | string | Combined summary from the `robots.txt` and harness priority checks.                                                                                              |
+| `pillars`                        | array  | Scores for `bot-blocking` and `harness-neutrality` (50 points each).                                                                                             |
+| `checks`                         | array  | Individual check results with `id`, `status`, `score`, `maxScore`, `summary`, and `details`.                                                                     |
+| `robots`                         | object | Parsed `robots.txt` result, per-bot status, and `contentSignals`.                                                                                                |
+| `probes`                         | array  | Live Anthropic `User-Agent` probe outcomes (`blocked`, `challenged`, `allowed`, `inconclusive`, `error`).                                                        |
+| `headersMeta`                    | object | `X-Robots-Tag`, HTML `<meta>`, `tdmrep.json`, `/ai.txt`, and `/llms.txt` findings.                                                                               |
+| `harnessAudit`                   | object | `status`, `priorityPageUrl`, `firstDetectedHarness`, `defaultTabHarness`, detected harnesses, standards, Claude patterns, CTAs, tab groups, and per-page audits. |
+| `crawledUrls`                    | array  | Unique URLs inspected during the scan.                                                                                                                           |
+| `remediations`                   | array  | Prioritized fixes with `id`, `priority`, `title`, `summary`, `language`, and copy-paste `snippet`.                                                               |
+| `warnings`                       | array  | Non-fatal fetch errors from optional endpoints or crawled pages.                                                                                                 |
 
 ### Check IDs
 
-| `id`                   | Category             | Max score                                                    |
-| ---------------------- | -------------------- | ------------------------------------------------------------ |
-| `robots-txt-bots`      | `bot-blocking`       | `30`                                                         |
-| `live-ua-probes`       | `bot-blocking`       | `20` (omitted from denominator when skipped or inconclusive) |
-| `headers-meta-policy`  | `bot-blocking`       | `10`                                                         |
-| `mcp-harness-priority` | `harness-neutrality` | `20`                                                         |
-| `open-agent-standards` | `harness-neutrality` | `12`                                                         |
-| `claude-promotion`     | `harness-neutrality` | `8`                                                          |
+| `id`                   | Category             | Max score                                         |
+| ---------------------- | -------------------- | ------------------------------------------------- |
+| `robots-txt-bots`      | `bot-blocking`       | `20` (40 when probes are skipped or inconclusive) |
+| `live-ua-probes`       | `bot-blocking`       | `20` (0 when skipped or inconclusive)             |
+| `headers-meta-policy`  | `bot-blocking`       | `10`                                              |
+| `mcp-harness-priority` | `harness-neutrality` | `25`                                              |
+| `open-agent-standards` | `harness-neutrality` | `15`                                              |
+| `claude-promotion`     | `harness-neutrality` | `10`                                              |

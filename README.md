@@ -1,87 +1,53 @@
 # isitsafeguarded
 
-Website scanner (`isitsafeguarded.com`) that checks whether a site blocks Anthropic crawlers and deprioritizes Claude in favor of open-source agent harnesses and vendor-neutral standards.
+[isitsafeguarded.com](https://isitsafeguarded.com) checks whether a site blocks Anthropic bots and whether its setup guides put Claude first.
 
-## Packages
+## Scan a site
 
-- `packages/core` (`@isitsafeguarded/core`): SSRF-safe scanner core, RFC 9309 `robots.txt` parser, header and policy analyzer, shallow docs crawler, harness priority auditor, scoring rubric, copy-paste fixes, and Cloudflare Workers DoH/SSRF transport (`@isitsafeguarded/core/workers`).
-- `apps/cli` (`@isitsafeguarded/cli`): Single-file Node CLI with terminal, JSON, and Markdown output and CI `--fail-under` gating.
-- `apps/web` (`@isitsafeguarded/web`): SvelteKit 3 app running on Cloudflare Workers with Alchemy v2 IaC (`apps/web/alchemy.run.ts`).
+Replace `https://example.com` with the page you want to check.
+
+```bash
+curl -fsS https://isitsafeguarded.com/api/scan \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com"}'
+```
+
+The endpoint returns a JSON report. To see just the score and findings, append `| jq '{score, pillars, summary}'` to the command.
+
+`POST /api/scan` reuses a cached report for up to 15 minutes. To check the cache without starting a scan, use `GET`. A cache miss returns `404`.
+
+```bash
+curl -sS -G https://isitsafeguarded.com/api/scan \
+  --data-urlencode 'url=https://example.com'
+```
+
+See the [API reference](skills/isitsafeguarded/references/api.md) for scan options, rate limits, and response fields.
 
 ## Scoring
 
-The base score runs from 0 to 100 across two pillars.
+The two scores in `pillars` add up to `baseScore` out of 100.
 
-- Bot blocking (50 points):
-  - `robots.txt` coverage for `ClaudeBot`, `Claude-User`, `Claude-SearchBot`, `anthropic-ai`, and `Claude-Web` (20 points)
-  - Live User-Agent probes for `ClaudeBot`, `Claude-User`, `Claude-SearchBot`, and `anthropic-ai` (20 points, reassigned to `robots.txt` when skipped or entirely inconclusive)
-  - HTTP `X-Robots-Tag`, HTML `<meta>` tags, `/.well-known/tdmrep.json`, and `/ai.txt` (10 points)
-- Harness neutrality (50 points):
-  - MCP and agent-harness priority (25 points). The requested page takes precedence. A default setup tab outweighs an install action, which outweighs text order. Linked docs and then `/llms.txt` supply a fallback.
-  - Open agent standards such as `AGENTS.md`, `.agents/`, `SKILL.md`, and generic `.mcp.json` / `mcpServers` configs (15 points)
-  - Absence of Claude-specific install buttons or deep links (10 points)
+- **Bot blocking (50 points)** covers `robots.txt` (20), live requests using Anthropic user agents (20), and policy headers and files (10). When probes are skipped or inconclusive, their 20 points go to `robots.txt`.
+- **Harness neutrality (50 points)** covers setup order (25), open agent standards (15), and the absence of Claude-specific install buttons and deep links (10). The scanner checks the requested page first. A selected tab takes priority over an install action, then text order.
 
-A scan earns 1,000 points if it finds a recognized harness (including Codex or Cursor) and no Claude mentions on any scanned page. Standards alone do not qualify. The API returns `score` and `maxScore` of 1000 for that result. The CLI threshold uses `baseScore` out of 100.
+If the scanned pages name a recognized harness such as Codex or Cursor and never mention Claude, `score` and `maxScore` both become 1,000. Standards alone don’t earn the bonus.
 
 ## Sharing
 
-**Share result** saves the displayed report in Cloudflare KV for 30 days. Anyone with the link can see the full URL and findings. The saved page and its Open Graph image read the snapshot without contacting the scanned site. Ordinary scan lookups still expire after 15 minutes.
+Select **Share result** on the website to save a report for 30 days. Anyone with the link can see the full URL and findings.
 
 ## Agent skill
 
-Install the [Agent Skill](skills/isitsafeguarded/SKILL.md) to scan sites with `https://isitsafeguarded.com/api/scan`, block Anthropic crawlers, and optimize docs, MCP setup, and repositories for open-source harnesses and models instead of Claude:
+Install the [agent skill](skills/isitsafeguarded/SKILL.md) to scan a site and check fixes to crawler rules and setup guides.
 
 ```bash
 npx skills add jpoehnelt/isitsafeguarded
 ```
 
-## CLI usage
+## Development
 
-```bash
-node apps/cli/dist/isitsafeguarded.mjs https://example.com
-node apps/cli/dist/isitsafeguarded.mjs https://example.com --json
-node apps/cli/dist/isitsafeguarded.mjs https://example.com --markdown --fail-under 80
-```
+See [Development](DEVELOPMENT.md) for local setup, Cloudflare infrastructure, and tests.
 
-Flags:
+## License
 
-- `--json`: Print raw JSON report(s).
-- `--markdown`: Print a Markdown report.
-- `--max-pages <1-25>`: Maximum pages to fetch including the homepage (default `10`).
-- `--no-probes`: Skip live Claude User-Agent HTTP probes.
-- `--no-crawl`: Skip shallow docs and MCP link crawling.
-- `--no-docs-subdomain`: Restrict link discovery strictly to the target origin.
-- `--timeout <ms>`: Total scan timeout in milliseconds (default `25000`).
-- `--fail-under <0-100>`: Exit with code `1` if any base score falls below the threshold.
-- `-h`, `--help`: Show help text.
-- `-v`, `--version`: Show CLI version.
-
-## Cloudflare Workers and Alchemy v2
-
-Infrastructure is declared in `apps/web/alchemy.run.ts`:
-
-- Production stage: `prod`
-- Account: `dac70684630d6546de7e1d302bb0dca8` (Benchcut Logic)
-- Domain: `isitsafeguarded.com` (read-only zone check; never mutates the zone)
-- Remote state: `Cloudflare.state()` for `prod`, disposable local `.alchemy/` state otherwise
-- Worker: `isitsafeguarded-web` over `@sveltejs/adapter-cloudflare` output (`./worker.ts`)
-
-Scanning inside Cloudflare Workers uses `createWorkersScanOptions()` (`@isitsafeguarded/core/workers`), combining `node:dns/promises` `resolve4`/`resolve6` (over DoH under `nodejs_compat`) with `createWorkersSsrfFetch` from `@benchcutlogic/edge-kit/ssrf`. Workers cannot pin TCP sockets to a resolved IP, so DNS validation is defense in depth against SSRF.
-
-```bash
-pnpm dev
-pnpm plan
-pnpm deploy
-```
-
-Set `ISITSAFEGUARDED_FIXTURE_MODE=1` locally to return deterministic fixture reports for `https://safe.example` and `https://exposed.example`.
-
-## Verification
-
-```bash
-pnpm build
-pnpm check
-pnpm lint
-pnpm format:check
-pnpm test
-```
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)
