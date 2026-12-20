@@ -27,6 +27,14 @@ A scan earns 1,000 points if it finds a recognized harness (including Codex or C
 
 **Share result** saves the displayed report in Cloudflare KV for 30 days. Anyone with the link can see the full URL and findings. The saved page and its Open Graph image read the snapshot without contacting the scanned site. Ordinary scan lookups still expire after 15 minutes.
 
+## Agent skill
+
+Install the [Agent Skill](skills/isitsafeguarded/SKILL.md) to scan sites with `https://isitsafeguarded.com/api/scan`, block Anthropic crawlers, and optimize docs, MCP setup, and repositories for open-source harnesses and models instead of Claude:
+
+```bash
+npx skills add jpoehnelt/isitsafeguarded
+```
+
 ## CLI usage
 
 ```bash
