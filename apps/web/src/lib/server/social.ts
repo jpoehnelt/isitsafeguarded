@@ -48,25 +48,26 @@ export function socialImage(report?: ScanReport) {
 	const icon = decode(Uint8Array.from(atob(__SOCIAL_ICON__), (c) => c.charCodeAt(0)));
 	for (let i = 0; i < icon.width * icon.height; i++) {
 		if (Number(icon.data[i * 4 + 1]) > 100)
-			data[(55 + Math.floor(i / icon.width)) * width + 64 + (i % icon.width)] = 1;
+			data[(36 + Math.floor(i / icon.width)) * width + 64 + (i % icon.width)] = 1;
 	}
-	text('isitsafeguarded.com', 108, 54, 32);
-	text('WEBSITE SCAN', 894, 54, 32, 190);
-	rectangle(64, 120, 1072, 2, 4);
+	text('isitsafeguarded.com', 108, 35, 32);
+	text('WEBSITE SCAN', 894, 35, 32, 190);
+	rectangle(64, 88, 1072, 2, 4);
+	// X overlays the title at the bottom. Keep the last 135px free of content.
 	if (report) {
 		const host = new URL(report.finalUrl).hostname;
 		text(
 			host.length > 49 ? host.slice(0, 22) + '...' + host.slice(-24) : host,
 			64,
-			138,
+			98,
 			host.length > 33 ? 36 : 52
 		);
 		const bonus = report.score === 1000;
-		text(bonus ? '1,000' : String(report.score), 58, 203, 162);
-		if (!bonus) text('/100', 72 + String(report.score).length * 97, 280, 55, 165);
-		else text('Bonus for naming other tools without mentioning Claude', 64, 370, 28, 200);
+		text(bonus ? '1,000' : String(report.score), 58, 158, bonus ? 136 : 148);
+		if (!bonus) text('/100', 72 + String(report.score).length * 89, 226, 55, 165);
+		else text('Bonus for naming other tools without mentioning Claude', 64, 309, 28, 200);
 		for (const [index, pillar] of report.pillars.entries()) {
-			const y = 202 + index * 86;
+			const y = 157 + index * 76;
 			const points = pillar.score + '/' + pillar.maxScore;
 			text(pillar.label, 615, y, 31);
 			text(points, 1136 - points.length * 19, y, 31);
@@ -76,18 +77,18 @@ export function socialImage(report?: ScanReport) {
 				rectangle(615 + i * 26, y + 45, 22, 13, i < Math.round(ratio * 20) ? color : 4);
 		}
 		const { bots, docs } = previewFindings(report);
-		rectangle(64, 426, 1072, 2, 4);
-		text('Does it block Anthropic bots?', 64, 460, 34);
-		text(bots, 1136 - bots.length * 19, 460, 32, 210);
-		rectangle(64, 525, 1072, 2, 4);
-		text('Do its docs put Claude first?', 64, 555, 34);
-		text(docs, 1136 - docs.length * 19, 555, 32, 210);
+		rectangle(64, 350, 1072, 2, 4);
+		text('Does it block Anthropic bots?', 64, 371, 34);
+		text(bots, 1136 - bots.length * 19, 371, 32, 210);
+		rectangle(64, 422, 1072, 2, 4);
+		text('Do its docs put Claude first?', 64, 444, 34);
+		text(docs, 1136 - docs.length * 19, 444, 32, 210);
 	} else {
-		text('Does your site block', 60, 150, 80);
-		text('Anthropic bots?', 60, 232, 80);
-		rectangle(64, 363, 1072, 2, 4);
-		text('Do your setup docs', 60, 406, 80);
-		text('put Claude first?', 60, 488, 80);
+		text('Does your site block', 60, 108, 80);
+		text('Anthropic bots?', 60, 190, 80);
+		rectangle(64, 296, 1072, 2, 4);
+		text('Do your setup docs', 60, 319, 80);
+		text('put Claude first?', 60, 401, 80);
 	}
 	return encode({ width, height, channels: 1, data, palette }, { zlib: { level: 1 } });
 }
