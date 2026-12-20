@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 </script>
 
-<section class="space-y-4 border-t border-border pt-8">
+<section class="space-y-4 rounded-lg border border-border bg-card p-6">
 	<h1 class="text-2xl font-semibold tracking-tight">HTTP {page.status}</h1>
 	<p class="text-sm text-muted-foreground">
 		{page.error?.message ?? 'The requested page could not be loaded.'}

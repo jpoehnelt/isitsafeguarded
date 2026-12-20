@@ -1,8 +1,26 @@
 <script lang="ts">
 	import { Badge } from '@benchcutlogic/ui/badge';
 	import type { CheckStatus, ScanReport } from '@isitsafeguarded/core';
+	import Check from '@lucide/svelte/icons/check';
+	import Info from '@lucide/svelte/icons/info';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import X from '@lucide/svelte/icons/x';
 
 	let { report }: { report: ScanReport } = $props();
+
+	const REDUNDANT_DETAIL_CHECK_IDS = new Set(['robots-txt-bots', 'live-ua-probes']);
+
+	const counts = $derived.by(() => {
+		let passed = 0;
+		let warned = 0;
+		let failed = 0;
+		for (const check of report.checks) {
+			if (check.status === 'pass') passed += 1;
+			else if (check.status === 'warn') warned += 1;
+			else if (check.status === 'fail') failed += 1;
+		}
+		return { passed, warned, failed };
+	});
 
 	function badgeVariant(status: CheckStatus) {
 		if (status === 'pass') return 'success';
@@ -11,105 +29,66 @@
 		return 'outline';
 	}
 
-	function botBadgeVariant(status: string) {
-		if (status === 'explicitly-blocked' || status === 'blocked' || status === 'challenged') {
-			return 'success';
-		}
-		if (status === 'wildcard-blocked' || status === 'partially-blocked') return 'warning';
-		if (status === 'allowed') return 'destructive';
-		return 'outline';
+	function iconClass(status: CheckStatus): string {
+		if (status === 'pass') return 'text-success';
+		if (status === 'warn') return 'text-warning';
+		if (status === 'fail') return 'text-destructive';
+		return 'text-info';
 	}
 </script>
 
-<section class="mt-10 border-t border-border pt-8" aria-labelledby="checks-heading">
-	<h2 id="checks-heading" class="text-base font-semibold tracking-tight">Checks</h2>
-	<ul class="mt-4 divide-y divide-border border-y border-border">
+<section class="space-y-3" aria-labelledby="checks-heading">
+	<div class="flex flex-wrap items-baseline justify-between gap-2">
+		<h2 id="checks-heading" class="text-base font-semibold tracking-tight">Checks</h2>
+		<p class="text-xs text-muted-foreground">
+			{counts.passed} passed · {counts.warned} warning{counts.warned === 1 ? '' : 's'} ·
+			{counts.failed} failed
+		</p>
+	</div>
+
+	<ul class="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
 		{#each report.checks as check (check.id)}
-			<li class="py-4">
-				<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-					<div class="flex min-w-0 flex-wrap items-center gap-2">
-						<Badge variant={badgeVariant(check.status)} size="sm">{check.status}</Badge>
-						<span class="text-sm font-medium">{check.title}</span>
+			<li class="px-4 py-3.5 sm:px-5">
+				<div class="flex items-start gap-3">
+					<span class={`mt-0.5 shrink-0 ${iconClass(check.status)}`} aria-hidden="true">
+						{#if check.status === 'pass'}
+							<Check class="size-4" />
+						{:else if check.status === 'warn'}
+							<TriangleAlert class="size-4" />
+						{:else if check.status === 'fail'}
+							<X class="size-4" />
+						{:else}
+							<Info class="size-4" />
+						{/if}
+					</span>
+
+					<div class="min-w-0 flex-1 space-y-1">
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<div class="flex min-w-0 flex-wrap items-center gap-2">
+								<span class="text-sm font-medium">{check.title}</span>
+								<Badge variant={badgeVariant(check.status)} size="sm">{check.status}</Badge>
+							</div>
+							{#if check.maxScore > 0}
+								<span class="shrink-0 font-mono text-xs text-muted-foreground">
+									<span class="text-foreground">{check.score}</span> / {check.maxScore}
+								</span>
+							{:else}
+								<span class="shrink-0 font-mono text-xs text-muted-foreground">not scored</span>
+							{/if}
+						</div>
+
+						<p class="text-xs leading-relaxed text-muted-foreground sm:text-sm">{check.summary}</p>
+
+						{#if check.details.length > 0 && !REDUNDANT_DETAIL_CHECK_IDS.has(check.id)}
+							<ul class="mt-2 space-y-1 border-l-2 border-border pl-3 font-mono text-xs text-muted-foreground">
+								{#each check.details as detail, i (`${check.id}-${i}`)}
+									<li class="break-words">{detail}</li>
+								{/each}
+							</ul>
+						{/if}
 					</div>
-					{#if check.maxScore > 0}
-						<span class="shrink-0 font-mono text-xs text-muted-foreground">
-							{check.score}/{check.maxScore}
-						</span>
-					{:else}
-						<span class="shrink-0 font-mono text-xs text-muted-foreground">not scored</span>
-					{/if}
 				</div>
-				<p class="mt-1.5 text-sm text-muted-foreground">{check.summary}</p>
-				{#if check.details.length > 0}
-					<ul class="mt-2 space-y-1 font-mono text-xs text-muted-foreground">
-						{#each check.details as detail, i (`${check.id}-${i}`)}
-							<li class="break-words">{detail}</li>
-						{/each}
-					</ul>
-				{/if}
 			</li>
 		{/each}
 	</ul>
 </section>
-
-<section class="mt-10 border-t border-border pt-8" aria-labelledby="bots-heading">
-	<h2 id="bots-heading" class="text-base font-semibold tracking-tight">Anthropic bots in robots.txt</h2>
-	<div class="mt-4 overflow-x-auto border border-border bg-card">
-		<table class="w-full text-left text-sm">
-			<thead class="border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
-				<tr>
-					<th class="px-3 py-2.5">Bot</th>
-					<th class="px-3 py-2.5">Role</th>
-					<th class="px-3 py-2.5">Status</th>
-					<th class="px-3 py-2.5">Matched group</th>
-				</tr>
-			</thead>
-			<tbody class="divide-y divide-border">
-				{#each report.robots.bots as bot (bot.token)}
-					<tr>
-						<td class="px-3 py-2.5 font-mono text-xs">{bot.token}</td>
-						<td class="px-3 py-2.5 text-xs text-muted-foreground">{bot.role}</td>
-						<td class="px-3 py-2.5">
-							<Badge variant={botBadgeVariant(bot.status)} size="sm">{bot.status}</Badge>
-						</td>
-						<td class="px-3 py-2.5 font-mono text-xs text-muted-foreground">
-							{bot.matchedGroup ?? 'none'}
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
-</section>
-
-{#if report.probes.length > 0}
-	<section class="mt-10 border-t border-border pt-8" aria-labelledby="probes-heading">
-		<h2 id="probes-heading" class="text-base font-semibold tracking-tight">Live User-Agent probes</h2>
-		<div class="mt-4 overflow-x-auto border border-border bg-card">
-			<table class="w-full text-left text-sm">
-				<thead class="border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
-					<tr>
-						<th class="px-3 py-2.5">Bot</th>
-						<th class="px-3 py-2.5">Status</th>
-						<th class="px-3 py-2.5">HTTP</th>
-						<th class="px-3 py-2.5">Result</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-border">
-					{#each report.probes as probe (probe.token)}
-						<tr>
-							<td class="px-3 py-2.5 font-mono text-xs">{probe.token}</td>
-							<td class="px-3 py-2.5">
-								<Badge variant={botBadgeVariant(probe.status)} size="sm">{probe.status}</Badge>
-							</td>
-							<td class="px-3 py-2.5 font-mono text-xs text-muted-foreground">
-								{probe.httpStatus ?? 'n/a'}
-							</td>
-							<td class="px-3 py-2.5 text-xs text-muted-foreground">{probe.reason}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</section>
-{/if}

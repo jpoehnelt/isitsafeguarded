@@ -10,6 +10,115 @@
 	--tracking-tight: -0.015em;
 }
 
+@theme inline {
+	--color-code-bg: var(--code-bg);
+	--color-code-fg: var(--code-fg);
+	--color-code-border: var(--code-border);
+	--color-code-muted: var(--code-muted);
+}
+
+:root {
+	color-scheme: light;
+	--radius: 0.5rem;
+	--background: #f6f5f2;
+	--foreground: #141619;
+	--card: #ffffff;
+	--card-foreground: #141619;
+	--popover: #ffffff;
+	--popover-foreground: #141619;
+	--secondary: #eceae4;
+	--secondary-foreground: #141619;
+	--muted: #eeece6;
+	--muted-foreground: #4c5560;
+	--primary: #0d5257;
+	--primary-foreground: #ffffff;
+	--accent: #e1eff1;
+	--accent-foreground: #0d5257;
+	--border: #dfddd6;
+	--input: #c9c6bc;
+	--ring: #0d5257;
+	--success: #0e6b44;
+	--success-foreground: #ffffff;
+	--warning: #924c00;
+	--warning-foreground: #ffffff;
+	--destructive: #b4232c;
+	--destructive-foreground: #ffffff;
+	--info: #1d5ca3;
+	--info-foreground: #ffffff;
+	--code-bg: #14171b;
+	--code-fg: #e7ecef;
+	--code-border: #283038;
+	--code-muted: #9aa6b4;
+}
+
+.dark {
+	color-scheme: dark;
+	--background: #101215;
+	--foreground: #f2f4f7;
+	--card: #16191e;
+	--card-foreground: #f2f4f7;
+	--popover: #16191e;
+	--popover-foreground: #f2f4f7;
+	--secondary: #222831;
+	--secondary-foreground: #f2f4f7;
+	--muted: #1e232a;
+	--muted-foreground: #a4b0be;
+	--primary: #5cc8d8;
+	--primary-foreground: #091518;
+	--accent: #182b30;
+	--accent-foreground: #8be0ec;
+	--border: rgb(255 255 255 / 11%);
+	--input: rgb(255 255 255 / 18%);
+	--ring: #5cc8d8;
+	--success: #5ed894;
+	--success-foreground: #081c11;
+	--warning: #f6b756;
+	--warning-foreground: #201200;
+	--destructive: #ff7a7d;
+	--destructive-foreground: #260608;
+	--info: #7db8ff;
+	--info-foreground: #07162a;
+	--code-bg: #0b0d10;
+	--code-fg: #e7ecef;
+	--code-border: rgb(255 255 255 / 11%);
+	--code-muted: #8f9cad;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not(.light) {
+		color-scheme: dark;
+		--background: #101215;
+		--foreground: #f2f4f7;
+		--card: #16191e;
+		--card-foreground: #f2f4f7;
+		--popover: #16191e;
+		--popover-foreground: #f2f4f7;
+		--secondary: #222831;
+		--secondary-foreground: #f2f4f7;
+		--muted: #1e232a;
+		--muted-foreground: #a4b0be;
+		--primary: #5cc8d8;
+		--primary-foreground: #091518;
+		--accent: #182b30;
+		--accent-foreground: #8be0ec;
+		--border: rgb(255 255 255 / 11%);
+		--input: rgb(255 255 255 / 18%);
+		--ring: #5cc8d8;
+		--success: #5ed894;
+		--success-foreground: #081c11;
+		--warning: #f6b756;
+		--warning-foreground: #201200;
+		--destructive: #ff7a7d;
+		--destructive-foreground: #260608;
+		--info: #7db8ff;
+		--info-foreground: #07162a;
+		--code-bg: #0b0d10;
+		--code-fg: #e7ecef;
+		--code-border: rgb(255 255 255 / 11%);
+		--code-muted: #8f9cad;
+	}
+}
+
 @layer base {
 	body {
 		background-color: var(--background);
@@ -17,43 +126,27 @@
 		font-family: var(--font-sans);
 		font-variant-numeric: tabular-nums;
 	}
+
 	:where(code, kbd, pre) {
 		font-family: var(--font-mono);
 	}
+
+	:where(:not(pre) > code) {
+		border-radius: 0.25rem;
+		background-color: var(--muted);
+		padding: 0.0625rem 0.25rem;
+		font-size: 0.8em;
+		color: var(--foreground);
+	}
 }
 
-:root {
-	--radius: 0.375rem;
-	--background: #f8f9fa;
-	--foreground: #111418;
-	--card: #ffffff;
-	--muted: #eef1f3;
-	--muted-foreground: #475563;
-	--primary: #0f4c5c;
-	--primary-foreground: #ffffff;
-	--accent: #e3f0f3;
-	--border: #d9dfe3;
-	--input: #b8c2c8;
-	--success: #116d46;
-	--destructive: #a9202e;
-	--warning: #8c4f00;
-	--info: #19599c;
-}
-
-.dark {
-	color-scheme: dark;
-	--background: #101214;
-	--foreground: #f4f6f8;
-	--card: #16191d;
-	--muted: #1f242b;
-	--muted-foreground: #adb7c2;
-	--primary: #57c4d6;
-	--primary-foreground: #0d1417;
-	--accent: #182b30;
-	--border: rgb(255 255 255 / 12%);
-	--input: rgb(255 255 255 / 24%);
-	--success: #63db97;
-	--destructive: #ff7979;
-	--warning: #ffc064;
-	--info: #82baff;
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
 }
