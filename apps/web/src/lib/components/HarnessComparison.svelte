@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import { auditLink } from '$lib/audit-link.js';
 	import type { PageOrdering, ScanReport } from '@isitsafeguarded/core';
 
 	let { report }: { report: ScanReport } = $props();
@@ -9,19 +11,24 @@
 		if (ordering === 'claude-only') return 'text-destructive';
 		return 'text-muted-foreground';
 	}
-
-	function formatPageLabel(pageUrl: string, origin: string): string {
-		try {
-			const parsed = new URL(pageUrl);
-			if (parsed.origin === origin) {
-				return `${parsed.pathname}${parsed.search}` || '/';
-			}
-			return `${parsed.host}${parsed.pathname}${parsed.search}`;
-		} catch {
-			return pageUrl;
-		}
-	}
 </script>
+
+{#snippet pageLink(raw: string)}
+	{const link = $derived(auditLink(raw, report.origin))}
+	{#if link}
+		<a
+			href={link.href}
+			target="_blank"
+			rel="noopener noreferrer"
+			class="wrap-anywhere underline decoration-muted-foreground underline-offset-4 hover:text-foreground hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		>
+			{link.label}<ExternalLink class="ml-1 inline size-3 align-baseline" aria-hidden="true" />
+			<span class="sr-only"> (opens in a new tab)</span>
+		</a>
+	{:else}
+		{raw}
+	{/if}
+{/snippet}
 
 <section aria-labelledby="harness-heading">
 	<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-foreground pb-2">
@@ -80,7 +87,7 @@
 			<ul class="mt-1 space-y-1 font-mono text-muted-foreground">
 				{#each report.harnessAudit.tabGroups.filter((g) => g.claudeFirst) as group, i (`tab-${i}`)}
 					<li class="wrap-anywhere">
-						{formatPageLabel(group.pageUrl, report.origin)}: [{group.items.join(', ')}]{group.activeItem
+						{@render pageLink(group.pageUrl)}: [{group.items.join(', ')}]{group.activeItem
 							? ` (active: ${group.activeItem})`
 							: ''}
 					</li>
@@ -90,8 +97,8 @@
 	{/if}
 
 	<div class="mt-4 overflow-x-auto">
-		<table class="w-full border-b border-border text-left text-sm">
-			<thead class="border-b border-border text-[11px] font-semibold text-muted-foreground">
+		<table class="block w-full border-b border-border text-left text-sm sm:table">
+			<thead class="max-sm:sr-only border-b border-border text-[11px] font-semibold text-muted-foreground">
 				<tr>
 					<th class="py-2.5 pr-4">Page</th>
 					<th class="py-2.5 pr-4">Ordering</th>
@@ -99,24 +106,26 @@
 					<th class="py-2.5">Open harnesses</th>
 				</tr>
 			</thead>
-			<tbody class="divide-y divide-border">
+			<tbody class="block divide-y divide-border sm:table-row-group">
 				{#each report.harnessAudit.pages as page, i (page.url + i)}
-					<tr>
-						<td class="py-3 pr-4 align-top" title={page.url}>
-							<div class="font-mono text-xs font-medium whitespace-nowrap text-foreground">
-								{formatPageLabel(page.url, report.origin)}
+					<tr class="grid grid-cols-1 gap-1.5 py-3 sm:table-row">
+						<td class="align-top sm:py-3 sm:pr-4" title={page.url}>
+							<div class="max-w-sm wrap-anywhere sm:min-w-44 font-mono text-xs font-medium text-foreground">
+								{@render pageLink(page.url)}
 							</div>
 							<div class="mt-0.5 font-mono text-[11px] text-muted-foreground">{page.url === report.harnessAudit.priorityPageUrl ? 'Used for priority' : page.source}</div>
 						</td>
-						<td class="py-3 pr-4 align-top">
+						<td class="align-top sm:py-3 sm:pr-4">
 							<span class={`font-mono text-xs font-semibold whitespace-nowrap ${orderingTextClass(page.ordering)}`}>
 								{page.ordering}
 							</span>
 						</td>
-						<td class="py-3 pr-4 align-top text-xs text-muted-foreground">
+						<td class="wrap-anywhere align-top text-xs text-muted-foreground sm:py-3 sm:pr-4">
+							<span class="font-medium text-foreground sm:hidden">Claude signals · </span>
 							{page.claudeSignals.length > 0 ? page.claudeSignals.join(', ') : 'none'}
 						</td>
-						<td class="py-3 align-top text-xs text-muted-foreground">
+						<td class="wrap-anywhere align-top text-xs text-muted-foreground sm:py-3">
+							<span class="font-medium text-foreground sm:hidden">Open harnesses · </span>
 							{page.openHarnessSignals.length > 0 ? page.openHarnessSignals.join(', ') : 'none'}
 						</td>
 					</tr>
