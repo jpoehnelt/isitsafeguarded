@@ -66,9 +66,6 @@ catalogs:
     cheerio:
       specifier: 1.2.0
       version: 1.2.0
-    esbuild:
-      specifier: 0.28.2
-      version: 0.28.2
     fast-png:
       specifier: ^8.0.0
       version: 8.0.0
@@ -105,9 +102,9 @@ catalogs:
       version: 7.1.2
 
 overrides:
-  effect: 4.2.1
-  alchemy: 2.0.0-beta.88
   '@alchemy.run/cloudflare': 2.0.0-beta.88
+  alchemy: 2.0.0-beta.88
+  effect: 4.2.1
 
 importers:
 
@@ -125,34 +122,6 @@ importers:
       oxlint-tsgolint:
         specifier: 'catalog:'
         version: 7.0.2009
-
-  apps/cli:
-    dependencies:
-      '@isitsafeguarded/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      effect:
-        specifier: 4.2.1
-        version: 4.2.1
-    devDependencies:
-      '@benchcutlogic/tsconfig':
-        specifier: 'catalog:'
-        version: 0.2.0
-      '@types/node':
-        specifier: 'catalog:'
-        version: 24.19.5
-      '@vitest/coverage-v8':
-        specifier: 'catalog:'
-        version: 5.1.2(vitest@5.1.2)
-      esbuild:
-        specifier: 'catalog:'
-        version: 0.28.2
-      typescript:
-        specifier: catalog:ts7
-        version: 7.1.2
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   apps/web:
     dependencies:

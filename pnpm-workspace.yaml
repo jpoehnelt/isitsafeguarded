@@ -1,6 +1,5 @@
 packages:
   - packages/core
-  - apps/cli
   - apps/web
 
 catalog:
@@ -27,7 +26,6 @@ catalog:
   alchemy: 2.0.0-beta.88
   cheerio: 1.2.0
   effect: 4.2.1
-  esbuild: 0.28.2
   fast-png: ^8.0.0
   oxfmt: ^0.80.0
   oxlint: 1.97.0
