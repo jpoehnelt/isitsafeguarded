@@ -312,3 +312,35 @@ describe('harness bonus', () => {
 		);
 	});
 });
+
+describe('credit for the setup guide', () => {
+	it.each([
+		[
+			'<div role="tablist"><button role="tab">Claude Code</button><button role="tab" aria-selected="true">ChatGPT &amp; Codex</button></div>',
+			'partial'
+		],
+		['MCP setup for OpenCode', 'partial'],
+		['Use Cursor and Windsurf', 'partial'],
+		['MCP setup for Claude Code, then OpenCode', 'exposed'],
+		['No guide here', 'exposed']
+	] as const)('scores %s with no bot restrictions', async (content, expected) => {
+		const report = await Effect.runPromise(
+			scanWebsite('test.example', {
+				dnsResolve: mockDns,
+				transport: makeTransport({
+					'https://test.example/': () =>
+						new Response(content, { headers: { 'content-type': 'text/html' } })
+				})
+			})
+		);
+		expect(report.verdict).toBe(expected);
+		expect(report.pillars[0]?.score).toBe(0);
+		expect(report.grade).toBe('F');
+		if (report.harnessAudit.status === 'open-first') {
+			expect(report.summary).toMatch(
+				/^The setup guide defaults to “ChatGPT & Codex” ahead of Claude\./
+			);
+			expect(report.summary).toContain('robots.txt');
+		}
+	});
+});

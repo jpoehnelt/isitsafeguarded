@@ -97,7 +97,9 @@
 	<div
 		class={`inline-block px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wide ${verdictPillClass}`}
 	>
-		{verdictText} · Grade {report.grade}
+		{verdictText} · {report.harnessAudit.status === 'open-first'
+			? 'Other tools first'
+			: 'Grade ' + report.grade}
 	</div>
 
 	<div class="mt-4 flex items-baseline gap-1.5">
@@ -129,7 +131,8 @@
 		{/if}
 		<p class="text-sm leading-relaxed text-muted-foreground">{report.summary}</p>
 		<p class="font-mono text-[11px] text-muted-foreground">
-			{report.crawledUrls.length} page{report.crawledUrls.length === 1 ? '' : 's'} · {report.durationMs}
+			{#if report.harnessAudit.status === 'open-first'}Grade {report.grade} ·
+			{/if}{report.crawledUrls.length} page{report.crawledUrls.length === 1 ? '' : 's'} · {report.durationMs}
 			ms{#if cachedAtLabel}<br />Cached {cachedAtLabel}{/if}
 		</p>
 	</div>

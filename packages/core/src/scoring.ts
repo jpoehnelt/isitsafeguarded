@@ -82,11 +82,12 @@ function computeVerdict(input: {
 	readonly score: number;
 	readonly robotsStatus: CheckStatus;
 	readonly harnessStatus: CheckStatus;
+	readonly prioritizesAlternatives: boolean;
 }): ScanVerdict {
 	if (input.score >= 80 && input.robotsStatus !== 'fail' && input.harnessStatus !== 'fail') {
 		return 'safeguarded';
 	}
-	if (input.score >= 50) return 'partial';
+	if (input.score >= 50 || input.prioritizesAlternatives) return 'partial';
 	return 'exposed';
 }
 
@@ -359,7 +360,9 @@ function scoreHarnessPriority(audit: HarnessAuditSummary): CheckResult {
 			'open-first': [
 				16,
 				'pass',
-				'This page gives an open harness or generic setup priority over Claude.'
+				page?.orderingSignal === 'tab' && page.defaultTabHarness
+					? 'The setup guide defaults to “' + page.defaultTabHarness + '” ahead of Claude.'
+					: 'The setup guide puts another option ahead of Claude.'
 			],
 			'claude-first': [
 				7,
@@ -550,7 +553,12 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 			(p) => p.mentionsClaude === false && !p.claudeSignals.length && !p.claudeCtas.length
 		);
 	const grade = computeGrade(normalizedScore);
+	const prioritizesAlternatives =
+		bonus ||
+		input.harnessAudit.status === 'open-first' ||
+		input.harnessAudit.status === 'open-only';
 	const verdict = computeVerdict({
+		prioritizesAlternatives,
 		score: normalizedScore,
 		robotsStatus: robotsCheck.status,
 		harnessStatus: harnessCheck.status
@@ -619,7 +627,12 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 		});
 	}
 
-	const summary = [robotsCheck.summary, harnessCheck.summary].join(' ');
+	const summary = prioritizesAlternatives
+		? [
+				bonus ? 'The scan found other tools and no mention of Claude.' : harnessCheck.summary,
+				robotsCheck.summary
+			].join(' ')
+		: [robotsCheck.summary, harnessCheck.summary].join(' ');
 
 	return {
 		score: bonus ? 1000 : normalizedScore,

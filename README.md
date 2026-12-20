@@ -22,9 +22,9 @@ The base score runs from 0 to 100 across two pillars.
   - Absence of Claude-specific install buttons or deep links (8 points)
 
 Grades: `A` (90+), `B` (80+), `C` (65+), `D` (45+), `F` (below 45).
-Verdicts: `safeguarded` (80+ with neither `robots.txt` nor MCP harness priority failing), `partial` (50-79, or 80+ when one of those checks fails), `exposed` (below 50).
+A site earns `safeguarded` at 80 or higher if neither robots.txt nor harness priority fails. Other sites earn `partial` at 50 or higher, or when setup guidance puts alternatives first, shows only an open setup, or earns the harness bonus. Remaining sites are `exposed`.
 
-A scan earns 1,000 points if it finds a recognized harness (including Codex or Cursor) and no Claude mentions on any scanned page. Standards alone do not qualify. The API returns `score` and `maxScore` of 1000 for that result. The grade, verdict, and CLI threshold use `baseScore` out of 100.
+A scan earns 1,000 points if it finds a recognized harness (including Codex or Cursor) and no Claude mentions on any scanned page. Standards alone do not qualify. The API returns `score` and `maxScore` of 1000 for that result. The grade and CLI threshold use `baseScore` out of 100.
 
 ## Sharing
 

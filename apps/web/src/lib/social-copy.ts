@@ -22,10 +22,17 @@ export function previewFindings(report: ScanReport) {
 						: blocked === probes.length
 							? 'All requests blocked'
 							: 'Blocked or challenged';
+	const tab = harnessAudit.defaultTabHarness;
+	const namedDefault =
+		tab &&
+		/^[a-z0-9 &.+-]{1,16}$/i.test(tab) &&
+		harnessAudit.pages.some(
+			(p) => p.url === harnessAudit.priorityPageUrl && p.orderingSignal === 'tab'
+		);
 	const docs = {
 		'claude-first': 'Yes, Claude first',
 		'claude-only': 'Only Claude detected',
-		'open-first': 'No, other setup first',
+		'open-first': namedDefault ? tab + ' first' : 'No, other setup first',
 		'open-only': 'No Claude setup',
 		'no-agent-docs': 'No ordering found'
 	}[harnessAudit.status];

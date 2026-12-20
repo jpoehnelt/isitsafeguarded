@@ -13,6 +13,21 @@ describe('social previews', () => {
 			})
 		).toEqual({ bots: '4/4 requests allowed', docs: 'No Claude setup' });
 	});
+	it('names the setup default that earned credit', () => {
+		const page = report.harnessAudit.pages[0]!;
+		expect(
+			previewFindings({
+				...report,
+				harnessAudit: {
+					...report.harnessAudit,
+					status: 'open-first',
+					defaultTabHarness: 'ChatGPT & Codex',
+					priorityPageUrl: page.url,
+					pages: [{ ...page, orderingSignal: 'tab' }]
+				}
+			}).docs
+		).toBe('ChatGPT & Codex first');
+	});
 	it('distinguishes missing evidence from bot blocking and a Claude default', () => {
 		expect(
 			previewFindings({

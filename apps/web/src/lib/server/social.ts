@@ -73,7 +73,9 @@ export function socialImage(report?: ScanReport) {
 		);
 		text(report.verdict.toUpperCase(), 822, 222, 44);
 		text(
-			'Grade ' + report.grade + (bonus ? '  ' + report.baseScore + '/100' : ''),
+			report.harnessAudit.status === 'open-first'
+				? 'Other tools first'
+				: 'Grade ' + report.grade + (bonus ? '  ' + report.baseScore + '/100' : ''),
 			822,
 			290,
 			30,

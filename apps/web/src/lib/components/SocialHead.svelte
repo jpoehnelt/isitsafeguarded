@@ -12,7 +12,7 @@
 	const findings = $derived(report ? previewFindings(report) : null);
 	const description = $derived(
 		report
-			? `${report.score === 1000 ? 'Harness bonus. Base score ' + report.baseScore + '/100. ' : ''}Anthropic bots · ${findings?.bots}. Setup guides · ${findings?.docs}. Grade ${report.grade} · ${report.verdict}.`
+			? `${report.score === 1000 ? 'Harness bonus. Base score ' + report.baseScore + '/100. ' : ''}Anthropic bots · ${findings?.bots}. Setup guides · ${findings?.docs}. Verdict · ${report.verdict}.`
 			: scanDescription
 	);
 	const image = $derived(page.url.origin + '/social.png?v=2' + (id ? '&id=' + id : ''));
