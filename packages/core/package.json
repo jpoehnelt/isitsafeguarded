@@ -3,6 +3,7 @@
 	"version": "0.1.0",
 	"private": true,
 	"description": "SSRF-safe scanner core for checking Anthropic bot blocking and open agent-harness priority.",
+	"license": "SEE LICENSE IN ../../LICENSE",
 	"type": "module",
 	"sideEffects": false,
 	"exports": {

@@ -1,6 +1,7 @@
 {
 	"name": "isitsafeguarded",
 	"private": true,
+	"license": "SEE LICENSE IN LICENSE",
 	"type": "module",
 	"scripts": {
 		"build": "pnpm --filter @isitsafeguarded/core build && pnpm --filter @isitsafeguarded/cli build && pnpm --filter @isitsafeguarded/web build",

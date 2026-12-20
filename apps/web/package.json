@@ -3,6 +3,7 @@
 	"version": "0.1.0",
 	"private": true,
 	"description": "Cloudflare Workers web app for isitsafeguarded.com.",
+	"license": "SEE LICENSE IN ../../LICENSE",
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev --host 127.0.0.1 --port 4182",

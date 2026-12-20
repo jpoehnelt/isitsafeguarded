@@ -27,7 +27,7 @@ Before running multiple scans, note the API limits: stay within 10 requests per 
 
    Optional JSON fields: `includeProbes` (boolean, default `true`), `includeCrawl` (boolean, default `true`), `maxPages` (integer 1 to 25, default `10`), and `refresh` (boolean, default `false`). Pass `"refresh": true` only after changes are live and at least 60 seconds have passed since the cached scan.
 
-3. Inspect the response JSON. Check `verdict`, `baseScore` (0 to 100), `score` and `maxScore` (100, or 1000 for the no-Claude harness bonus), `checks[]`, `harnessAudit.status`, `harnessAudit.priorityPageUrl`, and `remediations[]`. See [references/api.md](./references/api.md) for the full endpoint contract, error codes, and response fields.
+3. Inspect the response JSON. Check `pillars[]`, `baseScore` (0 to 100), `score` and `maxScore` (100, or 1000 for the no-Claude harness bonus), `checks[]`, `harnessAudit.status`, `harnessAudit.priorityPageUrl`, and `remediations[]`. See [references/api.md](./references/api.md) for the full endpoint contract, error codes, and response fields.
 
 ## Deprioritize Claude and optimize for open harnesses, agents, and models
 
@@ -115,5 +115,5 @@ The scanner checks the requested page first, then linked docs, then `/llms.txt`.
      -d '{"url":"https://example.com","refresh":true}'
    ```
 
-4. Confirm `verdict` is `"safeguarded"`. That requires `baseScore >= 80`, a passing `robots-txt-bots` check, and a passing `mcp-harness-priority` check.
-5. Check whether the site earned the `1000/1000` harness bonus (`score: 1000`, `maxScore: 1000`). The scanner awards that bonus when scanned pages name a recognized non-Claude harness and contain zero mentions of Claude. Grade, verdict, and CI thresholds still use `baseScore` out of 100.
+4. Compare the bot blocking and harness neutrality scores in `pillars[]` with the previous scan. Inspect the individual entries in `checks[]` for the changes you made.
+5. Check whether the site earned the `1000/1000` harness bonus (`score: 1000`, `maxScore: 1000`). The scanner awards that bonus when scanned pages name a recognized non-Claude harness and contain zero mentions of Claude. `baseScore` still gives the combined score out of 100.
