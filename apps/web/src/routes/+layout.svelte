@@ -56,13 +56,10 @@
 
 	<footer class="mx-auto w-full max-w-6xl px-4 sm:px-6">
 		<div
-			class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border py-5 text-xs text-muted-foreground"
+			class="flex flex-wrap items-center justify-end gap-4 border-t border-border py-5 font-mono text-xs text-muted-foreground"
 		>
-			<p>This site blocks Anthropic crawlers on its own routes.</p>
-			<div class="flex items-center gap-4 font-mono">
-				<a href="/robots.txt" class="hover:text-foreground hover:underline">robots.txt</a>
-				<a href="/healthz" class="hover:text-foreground hover:underline">healthz</a>
-			</div>
+			<a href="/robots.txt" class="hover:text-foreground hover:underline">robots.txt</a>
+			<a href="/healthz" class="hover:text-foreground hover:underline">healthz</a>
 		</div>
 	</footer>
 </div>
