@@ -63,13 +63,11 @@ describe('scanWebsite', () => {
 		expect(report.finalUrl).toBe('https://safe.example/');
 		expect(report.score).toBe(1000);
 		expect(report.baseScore).toBe(100);
-		expect(report.grade).toBe('A');
-		expect(report.verdict).toBe('safeguarded');
 		expect(report.crawledUrls).toContain('https://safe.example/docs/mcp');
 		expect(report.probes.every((probe) => probe.status === 'blocked')).toBe(true);
 	});
 
-	it('detects exposed sites with Claude-only MCP docs via shallow crawl', async () => {
+	it('detects Claude-only MCP docs via shallow crawl', async () => {
 		const transport = makeTransport({
 			'https://exposed.example/': () =>
 				new Response(
@@ -95,7 +93,6 @@ describe('scanWebsite', () => {
 			})
 		);
 
-		expect(report.verdict).toBe('exposed');
 		expect(report.score).toBe(0);
 		expect(report.harnessAudit.status).toBe('claude-only');
 		expect(report.remediations.length).toBe(4);
@@ -119,6 +116,8 @@ describe('scanWebsite', () => {
 		);
 
 		expect(report.probes.every((probe) => probe.status === 'inconclusive')).toBe(true);
+		expect(report.pillars.map((p) => p.maxScore)).toEqual([50, 50]);
+		expect(report.checks.map((c) => c.maxScore)).toEqual([40, 0, 10, 25, 15, 10]);
 		expect(report.checks.find((check) => check.id === 'live-ua-probes')?.status).toBe('info');
 	});
 
@@ -287,7 +286,6 @@ describe('harness bonus', () => {
 		);
 		expect(report.score === 1000).toBe(bonus);
 		expect(report.maxScore).toBe(bonus ? 1000 : 100);
-		expect(report.verdict).not.toBe('safeguarded');
 		expect(report.remediations.length).toBeGreaterThan(0);
 	});
 
@@ -317,12 +315,12 @@ describe('credit for the setup guide', () => {
 	it.each([
 		[
 			'<div role="tablist"><button role="tab">Claude Code</button><button role="tab" aria-selected="true">ChatGPT &amp; Codex</button></div>',
-			'partial'
+			45
 		],
-		['MCP setup for OpenCode', 'partial'],
-		['Use Cursor and Windsurf', 'partial'],
-		['MCP setup for Claude Code, then OpenCode', 'exposed'],
-		['No guide here', 'exposed']
+		['MCP setup for OpenCode', 50],
+		['Use Cursor and Windsurf', 50],
+		['MCP setup for Claude Code, then OpenCode', 34],
+		['No guide here', 50]
 	] as const)('scores %s with no bot restrictions', async (content, expected) => {
 		const report = await Effect.runPromise(
 			scanWebsite('test.example', {
@@ -333,9 +331,13 @@ describe('credit for the setup guide', () => {
 				})
 			})
 		);
-		expect(report.verdict).toBe(expected);
-		expect(report.pillars[0]?.score).toBe(0);
-		expect(report.grade).toBe('F');
+		expect(report.pillars.map((p) => [p.score, p.maxScore])).toEqual([
+			[0, 50],
+			[expected, 50]
+		]);
+		expect(report.baseScore).toBe(expected);
+		expect(report).not.toHaveProperty('grade');
+		expect(report).not.toHaveProperty('verdict');
 		if (report.harnessAudit.status === 'open-first') {
 			expect(report.summary).toMatch(
 				/^The setup guide defaults to “ChatGPT & Codex” ahead of Claude\./

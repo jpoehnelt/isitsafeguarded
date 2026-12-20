@@ -34,8 +34,6 @@ function makeMinimalReport(overrides: {
 		durationMs: 100,
 		score: 50,
 		maxScore: 100,
-		grade: 'D',
-		verdict: 'partial',
 		summary: 'summary',
 		pillars: [],
 		checks: [],

@@ -122,7 +122,7 @@ describe('createWorkersScanOptions', () => {
 				})
 			})
 		);
-		expect(report.verdict).toBe('safeguarded');
+		expect(report.baseScore).toBeGreaterThanOrEqual(80);
 		expect(report.probes.every((probe) => probe.status === 'blocked')).toBe(true);
 	});
 });

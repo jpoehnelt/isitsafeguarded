@@ -44,8 +44,7 @@ export function socialImage(report?: ScanReport) {
 			x += advance;
 		}
 	}
-	const accent = report?.verdict === 'partial' ? 2 : report?.verdict === 'exposed' ? 3 : 1;
-	rectangle(0, 0, width, 14, accent);
+	rectangle(0, 0, width, 14, 1);
 	const icon = decode(Uint8Array.from(atob(__SOCIAL_ICON__), (c) => c.charCodeAt(0)));
 	for (let i = 0; i < icon.width * icon.height; i++) {
 		if (Number(icon.data[i * 4 + 1]) > 100)
@@ -64,24 +63,18 @@ export function socialImage(report?: ScanReport) {
 		);
 		const bonus = report.score === 1000;
 		text(bonus ? '1,000' : String(report.score), 58, 203, 162);
-		text(
-			bonus ? 'POINTS' : '/100',
-			bonus ? 590 : 72 + String(report.score).length * 102,
-			280,
-			55,
-			165
-		);
-		text(report.verdict.toUpperCase(), 822, 222, 44);
-		text(
-			report.harnessAudit.status === 'open-first'
-				? 'Other tools first'
-				: 'Grade ' + report.grade + (bonus ? '  ' + report.baseScore + '/100' : ''),
-			822,
-			290,
-			30,
-			180
-		);
-		if (bonus) text('Bonus for naming other tools without mentioning Claude', 64, 370, 28, 200);
+		if (!bonus) text('/100', 72 + String(report.score).length * 97, 280, 55, 165);
+		else text('Bonus for naming other tools without mentioning Claude', 64, 370, 28, 200);
+		for (const [index, pillar] of report.pillars.entries()) {
+			const y = 202 + index * 86;
+			const points = pillar.score + '/' + pillar.maxScore;
+			text(pillar.label, 615, y, 31);
+			text(points, 1136 - points.length * 19, y, 31);
+			const ratio = pillar.maxScore > 0 ? pillar.score / pillar.maxScore : 0;
+			const color = ratio >= 0.8 ? 1 : ratio >= 0.45 ? 2 : 3;
+			for (let i = 0; i < 20; i++)
+				rectangle(615 + i * 26, y + 45, 22, 13, i < Math.round(ratio * 20) ? color : 4);
+		}
 		const { bots, docs } = previewFindings(report);
 		rectangle(64, 426, 1072, 2, 4);
 		text('Does it block Anthropic bots?', 64, 460, 34);

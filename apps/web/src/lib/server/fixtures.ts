@@ -9,12 +9,10 @@ export const SAFE_FIXTURE_REPORT: ScanReport = {
 	baseScore: 100,
 	score: 1000,
 	maxScore: 1000,
-	grade: 'A',
-	verdict: 'safeguarded',
 	summary: 'Site blocks Anthropic bots and avoids prioritizing Claude over open-source harnesses.',
 	pillars: [
-		{ id: 'bot-blocking', label: 'Bot blocking', score: 60, maxScore: 60 },
-		{ id: 'harness-neutrality', label: 'Harness neutrality', score: 40, maxScore: 40 }
+		{ id: 'bot-blocking', label: 'Bot blocking', score: 50, maxScore: 50 },
+		{ id: 'harness-neutrality', label: 'Harness neutrality', score: 50, maxScore: 50 }
 	],
 	checks: [
 		{
@@ -22,8 +20,8 @@ export const SAFE_FIXTURE_REPORT: ScanReport = {
 			category: 'bot-blocking',
 			title: 'robots.txt blocks Anthropic bots',
 			status: 'pass',
-			score: 30,
-			maxScore: 30,
+			score: 20,
+			maxScore: 20,
 			summary: 'All 5 Anthropic bots are explicitly blocked in robots.txt.',
 			details: [
 				'ClaudeBot (training crawler): explicitly-blocked via User-agent: ClaudeBot',
@@ -67,8 +65,8 @@ export const SAFE_FIXTURE_REPORT: ScanReport = {
 			category: 'harness-neutrality',
 			title: 'MCP and agent-harness priority',
 			status: 'pass',
-			score: 20,
-			maxScore: 20,
+			score: 25,
+			maxScore: 25,
 			summary:
 				'Agent and MCP docs reference only open-source harnesses or vendor-neutral standards.',
 			details: ['Open harnesses: Goose, OpenCode']
@@ -78,8 +76,8 @@ export const SAFE_FIXTURE_REPORT: ScanReport = {
 			category: 'harness-neutrality',
 			title: 'Open agent standards vs Claude files',
 			status: 'pass',
-			score: 12,
-			maxScore: 12,
+			score: 15,
+			maxScore: 15,
 			summary: 'Uses vendor-neutral agent files without Claude-only config paths.',
 			details: ['Open standards found: .mcp.json / mcpServers, AGENTS.md, SKILL.md']
 		},
@@ -88,8 +86,8 @@ export const SAFE_FIXTURE_REPORT: ScanReport = {
 			category: 'harness-neutrality',
 			title: 'Claude install buttons and deep links',
 			status: 'pass',
-			score: 8,
-			maxScore: 8,
+			score: 10,
+			maxScore: 10,
 			summary: 'No "Add to Claude" buttons or claude:// deep links found.',
 			details: []
 		}
@@ -260,15 +258,14 @@ export const EXPOSED_FIXTURE_REPORT: ScanReport = {
 	origin: 'https://exposed.example',
 	scannedAt: '2026-12-20T12:00:00.000Z',
 	durationMs: 684,
-	score: 10,
+	score: 13,
+	baseScore: 13,
 	maxScore: 100,
-	grade: 'F',
-	verdict: 'exposed',
 	summary:
 		'Site allows Anthropic bots or prioritizes Claude without open-source harness alternatives.',
 	pillars: [
-		{ id: 'bot-blocking', label: 'Bot blocking', score: 0, maxScore: 60 },
-		{ id: 'harness-neutrality', label: 'Harness neutrality', score: 10, maxScore: 40 }
+		{ id: 'bot-blocking', label: 'Bot blocking', score: 0, maxScore: 50 },
+		{ id: 'harness-neutrality', label: 'Harness neutrality', score: 13, maxScore: 50 }
 	],
 	checks: [
 		{
@@ -277,7 +274,7 @@ export const EXPOSED_FIXTURE_REPORT: ScanReport = {
 			title: 'robots.txt blocks Anthropic bots',
 			status: 'fail',
 			score: 0,
-			maxScore: 30,
+			maxScore: 20,
 			summary: 'robots.txt exists but allows all Anthropic crawlers and fetchers.',
 			details: [
 				'ClaudeBot (training crawler): allowed via User-agent: *',
@@ -319,8 +316,8 @@ export const EXPOSED_FIXTURE_REPORT: ScanReport = {
 			category: 'harness-neutrality',
 			title: 'MCP and agent-harness priority',
 			status: 'warn',
-			score: 7,
-			maxScore: 20,
+			score: 9,
+			maxScore: 25,
 			summary: 'Claude is listed first or set as the default tab ahead of open-source harnesses.',
 			details: [
 				'Claude-first tabs on https://exposed.example/docs/mcp: [Claude Code, OpenCode, Goose] (active: Claude Code)'
@@ -332,7 +329,7 @@ export const EXPOSED_FIXTURE_REPORT: ScanReport = {
 			title: 'Open agent standards vs Claude files',
 			status: 'fail',
 			score: 0,
-			maxScore: 12,
+			maxScore: 15,
 			summary:
 				'Uses Claude-specific config files without AGENTS.md, .agents/, SKILL.md, or generic .mcp.json.',
 			details: ['Claude-specific files found: CLAUDE.md, claude_desktop_config.json']
@@ -342,8 +339,8 @@ export const EXPOSED_FIXTURE_REPORT: ScanReport = {
 			category: 'harness-neutrality',
 			title: 'Claude install buttons and deep links',
 			status: 'warn',
-			score: 3,
-			maxScore: 8,
+			score: 4,
+			maxScore: 10,
 			summary: 'Found 1 Claude install CTA(s) alongside open-source harness mentions.',
 			details: [
 				'https://exposed.example/docs/mcp: "Add to Claude" (claude://install?url=https://exposed.example/mcp)'

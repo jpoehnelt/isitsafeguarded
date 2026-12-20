@@ -460,8 +460,6 @@ export const scanWebsite = Effect.fn('isitsafeguarded.scanWebsite')(function* (
 			score: scoring.score,
 			baseScore: scoring.baseScore,
 			maxScore: scoring.maxScore,
-			grade: scoring.grade,
-			verdict: scoring.verdict,
 			summary: scoring.summary,
 			pillars: scoring.pillars,
 			checks: scoring.checks,

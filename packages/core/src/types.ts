@@ -155,9 +155,6 @@ export interface RemediationItem {
 	readonly snippet: string;
 }
 
-export type ScanVerdict = 'safeguarded' | 'partial' | 'exposed';
-export type ScanGrade = 'A' | 'B' | 'C' | 'D' | 'F';
-
 export interface ScanReport {
 	readonly inputUrl: string;
 	readonly finalUrl: string;
@@ -167,8 +164,6 @@ export interface ScanReport {
 	readonly durationMs: number;
 	readonly score: number;
 	readonly maxScore: number;
-	readonly grade: ScanGrade;
-	readonly verdict: ScanVerdict;
 	readonly summary: string;
 	readonly pillars: ReadonlyArray<PillarScore>;
 	readonly checks: ReadonlyArray<CheckResult>;

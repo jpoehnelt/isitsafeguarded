@@ -10,13 +10,11 @@ const sampleReport: ScanReport = {
 	durationMs: 120,
 	score: 20,
 	maxScore: 100,
-	grade: 'F',
-	verdict: 'exposed',
 	summary:
 		'Site allows Anthropic bots or prioritizes Claude without open-source harness alternatives.',
 	pillars: [
-		{ id: 'bot-blocking', label: 'Bot blocking', score: 0, maxScore: 60 },
-		{ id: 'harness-neutrality', label: 'Harness neutrality', score: 8, maxScore: 40 }
+		{ id: 'bot-blocking', label: 'Bot blocking', score: 0, maxScore: 50 },
+		{ id: 'harness-neutrality', label: 'Harness neutrality', score: 20, maxScore: 50 }
 	],
 	checks: [
 		{
@@ -25,7 +23,7 @@ const sampleReport: ScanReport = {
 			title: 'robots.txt blocks Anthropic bots',
 			status: 'fail',
 			score: 0,
-			maxScore: 30,
+			maxScore: 20,
 			summary: 'No valid robots.txt was found.',
 			details: []
 		}
@@ -132,8 +130,9 @@ const sampleReport: ScanReport = {
 describe('formatters', () => {
 	it('formats plain terminal reports with score, bots, probes, and remediations', () => {
 		const out = formatTerminalReport(sampleReport, { color: false });
-		expect(out).toContain('Score: 20/100 (F)');
-		expect(out).toContain('Exposed');
+		expect(out).toContain('Score: 20/100');
+		expect(out).not.toContain('Verdict');
+		expect(out).toContain('Harness neutrality: 20/50');
 		expect(out).toContain('ClaudeBot');
 		expect(out).toContain('First harness: Claude Code');
 		expect(out).toContain('Default tab: Claude Code');
