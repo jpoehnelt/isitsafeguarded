@@ -38,15 +38,17 @@
 </script>
 
 <section class="space-y-3" aria-labelledby="checks-heading">
-	<div class="flex flex-wrap items-baseline justify-between gap-2">
-		<h2 id="checks-heading" class="text-base font-semibold tracking-tight">Checks</h2>
-		<p class="text-xs text-muted-foreground">
-			{counts.passed} passed · {counts.warned} warning{counts.warned === 1 ? '' : 's'} ·
-			{counts.failed} failed
+	<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule/25 pb-2">
+		<div class="flex items-baseline gap-2.5">
+			<span class="font-mono text-xs font-bold tracking-[0.1em] text-signal">01</span>
+			<h2 id="checks-heading" class="font-display text-2xl tracking-tight">Checks</h2>
+		</div>
+		<p class="font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
+			{counts.passed} pass · {counts.warned} warn · {counts.failed} fail
 		</p>
 	</div>
 
-	<ul class="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+	<ul class="divide-y divide-border overflow-hidden rounded-sm border border-border bg-card">
 		{#each report.checks as check (check.id)}
 			<li class="px-4 py-3.5 sm:px-5">
 				<div class="flex items-start gap-3">
@@ -66,21 +68,25 @@
 						<div class="flex flex-wrap items-center justify-between gap-2">
 							<div class="flex min-w-0 flex-wrap items-center gap-2">
 								<span class="text-sm font-medium">{check.title}</span>
-								<Badge variant={badgeVariant(check.status)} size="sm">{check.status}</Badge>
+								<Badge variant={badgeVariant(check.status)} size="sm" class="font-mono uppercase">
+									{check.status}
+								</Badge>
 							</div>
 							{#if check.maxScore > 0}
 								<span class="shrink-0 font-mono text-xs text-muted-foreground">
-									<span class="text-foreground">{check.score}</span> / {check.maxScore}
+									<span class="font-semibold text-foreground">{check.score}</span> / {check.maxScore}
 								</span>
 							{:else}
-								<span class="shrink-0 font-mono text-xs text-muted-foreground">not scored</span>
+								<span class="shrink-0 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+									unscored
+								</span>
 							{/if}
 						</div>
 
 						<p class="text-xs leading-relaxed text-muted-foreground sm:text-sm">{check.summary}</p>
 
 						{#if check.details.length > 0 && !REDUNDANT_DETAIL_CHECK_IDS.has(check.id)}
-							<ul class="mt-2 space-y-1 border-l-2 border-border pl-3 font-mono text-xs text-muted-foreground">
+							<ul class="mt-2 space-y-1 border-l-2 border-rule/25 pl-3 font-mono text-xs text-muted-foreground">
 								{#each check.details as detail, i (`${check.id}-${i}`)}
 									<li class="break-words">{detail}</li>
 								{/each}

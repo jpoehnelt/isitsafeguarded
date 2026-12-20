@@ -15,23 +15,30 @@
 
 	const tabKey = $derived(items.map((item) => item.id).join('|'));
 
-	function tabLabel(item: RemediationItem): string {
-		return TAB_LABELS[item.id] ?? item.title;
+	function tabLabel(item: RemediationItem, index: number): string {
+		const num = String(index + 1).padStart(2, '0');
+		return `${num} ${TAB_LABELS[item.id] ?? item.title}`;
 	}
 </script>
 
 {#if items.length > 0}
 	<section class="space-y-3" aria-labelledby="remediations-heading">
-		<h2 id="remediations-heading" class="text-base font-semibold tracking-tight">Fixes</h2>
+		<div class="flex items-baseline gap-2.5 border-b border-rule/25 pb-2">
+			<span class="font-mono text-xs font-bold tracking-[0.1em] text-signal">04</span>
+			<h2 id="remediations-heading" class="font-display text-2xl tracking-tight">Fixes</h2>
+		</div>
 
-		<div class="overflow-hidden rounded-lg border border-border bg-card">
+		<div class="overflow-hidden rounded-sm border border-border bg-card">
 			{#key tabKey}
 				<Tabs value={items[0]?.id ?? ''} class="gap-0">
-					<div class="overflow-x-auto overflow-y-hidden border-b border-border bg-muted/40 px-3">
+					<div class="overflow-x-auto overflow-y-hidden border-b border-border bg-muted/50 px-3">
 						<TabsList variant="line" class="h-10 gap-2 p-0">
-							{#each items as item (item.id)}
-								<TabsTrigger value={item.id} class="rounded-none px-2.5 text-xs after:bottom-0">
-									{tabLabel(item)}
+							{#each items as item, idx (item.id)}
+								<TabsTrigger
+									value={item.id}
+									class="rounded-none px-2.5 font-mono text-[11px] tracking-[0.04em] after:bottom-0 after:bg-signal"
+								>
+									{tabLabel(item, idx)}
 								</TabsTrigger>
 							{/each}
 						</TabsList>
@@ -44,10 +51,11 @@
 							>
 								<div class="min-w-0 space-y-1">
 									<div class="flex flex-wrap items-center gap-2">
-										<h3 class="text-sm font-medium">{item.title}</h3>
+										<h3 class="text-sm font-semibold">{item.title}</h3>
 										<Badge
 											variant={item.priority === 'high' ? 'destructive' : 'warning'}
 											size="sm"
+											class="font-mono uppercase"
 										>
 											{item.priority}
 										</Badge>
@@ -59,6 +67,7 @@
 									label="Copy snippet"
 									size="sm"
 									variant="secondary"
+									class="rounded-sm font-mono text-[11px] font-semibold tracking-[0.06em] uppercase"
 								/>
 							</div>
 
@@ -67,7 +76,7 @@
 								role="region"
 								tabindex="0"
 								aria-label={item.title}
-								class="overflow-x-auto bg-code-bg p-4 font-mono text-xs leading-relaxed text-code-fg sm:p-5"
+								class="overflow-x-auto border-t border-code-border bg-code-bg p-4 font-mono text-xs leading-relaxed text-code-fg sm:p-5"
 							><code>{item.snippet}</code></pre>
 						</TabsContent>
 					{/each}

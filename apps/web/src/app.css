@@ -1,16 +1,25 @@
 @import '@fontsource-variable/geist';
+@import '@fontsource/instrument-serif/latin-400.css';
+@import '@fontsource/instrument-serif/latin-400-italic.css';
 @import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource/jetbrains-mono/latin-500.css';
+@import '@fontsource/jetbrains-mono/latin-600.css';
+@import '@fontsource/jetbrains-mono/latin-700.css';
 @import 'tailwindcss';
 @import '@benchcutlogic/ui/styles.css';
 @source '../node_modules/@benchcutlogic/ui/dist';
 
 @theme {
+	--font-display: 'Instrument Serif', Georgia, serif;
 	--font-sans: 'Geist Variable', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
 	--tracking-tight: -0.015em;
+	--radius-pill: 0.125rem;
 }
 
 @theme inline {
+	--color-signal: var(--signal);
+	--color-rule: var(--rule);
 	--color-code-bg: var(--code-bg);
 	--color-code-fg: var(--code-fg);
 	--color-code-border: var(--code-border);
@@ -19,104 +28,128 @@
 
 :root {
 	color-scheme: light;
-	--radius: 0.5rem;
-	--background: #f6f5f2;
-	--foreground: #141619;
-	--card: #ffffff;
-	--card-foreground: #141619;
-	--popover: #ffffff;
-	--popover-foreground: #141619;
-	--secondary: #eceae4;
-	--secondary-foreground: #141619;
-	--muted: #eeece6;
-	--muted-foreground: #4c5560;
-	--primary: #0d5257;
-	--primary-foreground: #ffffff;
-	--accent: #e1eff1;
-	--accent-foreground: #0d5257;
-	--border: #dfddd6;
-	--input: #c9c6bc;
-	--ring: #0d5257;
-	--success: #0e6b44;
+	--radius: 0.1875rem;
+	--background: #f3efe6;
+	--foreground: #141618;
+	--card: #fbfaf6;
+	--card-foreground: #141618;
+	--popover: #fbfaf6;
+	--popover-foreground: #141618;
+	--secondary: #e7e2d6;
+	--secondary-foreground: #141618;
+	--muted: #e9e4d9;
+	--muted-foreground: #4c4a44;
+	--primary: #141618;
+	--primary-foreground: #fbfaf6;
+	--accent: #e6eefc;
+	--accent-foreground: #173da6;
+	--signal: #1c4ed8;
+	--border: #cfc8b8;
+	--rule: #141618;
+	--input: #bdb5a3;
+	--ring: #1c4ed8;
+	--shadow-ink: rgb(20 22 24 / 12%);
+	--grid-line: rgb(20 22 24 / 5%);
+	--success: #0b6e45;
 	--success-foreground: #ffffff;
-	--warning: #924c00;
+	--warning: #9a4d00;
 	--warning-foreground: #ffffff;
-	--destructive: #b4232c;
+	--destructive: #b81d2c;
 	--destructive-foreground: #ffffff;
-	--info: #1d5ca3;
+	--info: #1c4ed8;
 	--info-foreground: #ffffff;
-	--code-bg: #14171b;
-	--code-fg: #e7ecef;
-	--code-border: #283038;
-	--code-muted: #9aa6b4;
+	--code-bg: #111417;
+	--code-fg: #ebe7de;
+	--code-border: #262c34;
+	--code-muted: #939aa6;
 }
 
 .dark {
 	color-scheme: dark;
-	--background: #101215;
-	--foreground: #f2f4f7;
-	--card: #16191e;
-	--card-foreground: #f2f4f7;
-	--popover: #16191e;
-	--popover-foreground: #f2f4f7;
-	--secondary: #222831;
-	--secondary-foreground: #f2f4f7;
-	--muted: #1e232a;
-	--muted-foreground: #a4b0be;
-	--primary: #5cc8d8;
-	--primary-foreground: #091518;
-	--accent: #182b30;
-	--accent-foreground: #8be0ec;
-	--border: rgb(255 255 255 / 11%);
-	--input: rgb(255 255 255 / 18%);
-	--ring: #5cc8d8;
-	--success: #5ed894;
-	--success-foreground: #081c11;
-	--warning: #f6b756;
+	--background: #0d0f11;
+	--foreground: #f2ede2;
+	--card: #13161a;
+	--card-foreground: #f2ede2;
+	--popover: #13161a;
+	--popover-foreground: #f2ede2;
+	--secondary: #1e232a;
+	--secondary-foreground: #f2ede2;
+	--muted: #1b2026;
+	--muted-foreground: #a39f95;
+	--primary: #f2ede2;
+	--primary-foreground: #0d0f11;
+	--accent: #19263b;
+	--accent-foreground: #8bb8ff;
+	--signal: #6ea8ff;
+	--border: rgb(242 237 226 / 13%);
+	--rule: rgb(242 237 226 / 38%);
+	--input: rgb(242 237 226 / 20%);
+	--ring: #6ea8ff;
+	--shadow-ink: rgb(0 0 0 / 55%);
+	--grid-line: rgb(242 237 226 / 4%);
+	--success: #4ade80;
+	--success-foreground: #052010;
+	--warning: #fbbf24;
 	--warning-foreground: #201200;
-	--destructive: #ff7a7d;
-	--destructive-foreground: #260608;
-	--info: #7db8ff;
-	--info-foreground: #07162a;
-	--code-bg: #0b0d10;
-	--code-fg: #e7ecef;
-	--code-border: rgb(255 255 255 / 11%);
-	--code-muted: #8f9cad;
+	--destructive: #fb7185;
+	--destructive-foreground: #29050b;
+	--info: #6ea8ff;
+	--info-foreground: #061529;
+	--code-bg: #090b0d;
+	--code-fg: #ebe7de;
+	--code-border: rgb(242 237 226 / 12%);
+	--code-muted: #8a929e;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root:not(.light) {
 		color-scheme: dark;
-		--background: #101215;
-		--foreground: #f2f4f7;
-		--card: #16191e;
-		--card-foreground: #f2f4f7;
-		--popover: #16191e;
-		--popover-foreground: #f2f4f7;
-		--secondary: #222831;
-		--secondary-foreground: #f2f4f7;
-		--muted: #1e232a;
-		--muted-foreground: #a4b0be;
-		--primary: #5cc8d8;
-		--primary-foreground: #091518;
-		--accent: #182b30;
-		--accent-foreground: #8be0ec;
-		--border: rgb(255 255 255 / 11%);
-		--input: rgb(255 255 255 / 18%);
-		--ring: #5cc8d8;
-		--success: #5ed894;
-		--success-foreground: #081c11;
-		--warning: #f6b756;
+		--background: #0d0f11;
+		--foreground: #f2ede2;
+		--card: #13161a;
+		--card-foreground: #f2ede2;
+		--popover: #13161a;
+		--popover-foreground: #f2ede2;
+		--secondary: #1e232a;
+		--secondary-foreground: #f2ede2;
+		--muted: #1b2026;
+		--muted-foreground: #a39f95;
+		--primary: #f2ede2;
+		--primary-foreground: #0d0f11;
+		--accent: #19263b;
+		--accent-foreground: #8bb8ff;
+		--signal: #6ea8ff;
+		--border: rgb(242 237 226 / 13%);
+		--rule: rgb(242 237 226 / 38%);
+		--input: rgb(242 237 226 / 20%);
+		--ring: #6ea8ff;
+		--shadow-ink: rgb(0 0 0 / 55%);
+		--grid-line: rgb(242 237 226 / 4%);
+		--success: #4ade80;
+		--success-foreground: #052010;
+		--warning: #fbbf24;
 		--warning-foreground: #201200;
-		--destructive: #ff7a7d;
-		--destructive-foreground: #260608;
-		--info: #7db8ff;
-		--info-foreground: #07162a;
-		--code-bg: #0b0d10;
-		--code-fg: #e7ecef;
-		--code-border: rgb(255 255 255 / 11%);
-		--code-muted: #8f9cad;
+		--destructive: #fb7185;
+		--destructive-foreground: #29050b;
+		--info: #6ea8ff;
+		--info-foreground: #061529;
+		--code-bg: #090b0d;
+		--code-fg: #ebe7de;
+		--code-border: rgb(242 237 226 / 12%);
+		--code-muted: #8a929e;
 	}
+}
+
+.draft-grid {
+	background-image:
+		linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+	background-size: 28px 28px;
+}
+
+.dossier-plate {
+	border: 1px solid color-mix(in srgb, var(--rule) 55%, var(--border));
+	box-shadow: 3px 3px 0 0 var(--shadow-ink);
 }
 
 @layer base {
@@ -132,7 +165,8 @@
 	}
 
 	:where(:not(pre) > code) {
-		border-radius: 0.25rem;
+		border-radius: 2px;
+		border: 1px solid var(--border);
 		background-color: var(--muted);
 		padding: 0.0625rem 0.25rem;
 		font-size: 0.8em;

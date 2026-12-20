@@ -87,32 +87,44 @@
 		return 'outline';
 	}
 
-	function toneClass(tone: 'success' | 'warning' | 'info' | 'muted'): string {
+	function toneTextClass(tone: 'success' | 'warning' | 'info' | 'muted'): string {
 		if (tone === 'success') return 'text-success font-medium';
 		if (tone === 'warning') return 'text-warning font-medium';
 		if (tone === 'info') return 'text-info font-medium';
 		return 'text-muted-foreground';
 	}
+
+	function toneSquareClass(tone: 'success' | 'warning' | 'info' | 'muted'): string {
+		if (tone === 'success') return 'bg-success';
+		if (tone === 'warning') return 'bg-warning';
+		if (tone === 'info') return 'bg-info';
+		return 'bg-border';
+	}
 </script>
 
 <section class="space-y-3" aria-labelledby="bots-heading">
-	<h2 id="bots-heading" class="text-base font-semibold tracking-tight">Bot enforcement</h2>
+	<div class="flex items-baseline gap-2.5 border-b border-rule/25 pb-2">
+		<span class="font-mono text-xs font-bold tracking-[0.1em] text-signal">02</span>
+		<h2 id="bots-heading" class="font-display text-2xl tracking-tight">Bot enforcement</h2>
+	</div>
 
-	<div class="overflow-x-auto rounded-lg border border-border bg-card">
+	<div class="overflow-x-auto rounded-sm border border-border bg-card">
 		<table class="w-full text-left text-sm">
-			<thead class="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
+			<thead
+				class="border-b border-border bg-muted/60 font-mono text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase"
+			>
 				<tr>
-					<th class="px-4 py-2.5">Bot</th>
+					<th class="px-4 py-2.5">Bot token</th>
 					<th class="hidden px-4 py-2.5 sm:table-cell">Role</th>
 					<th class="px-4 py-2.5">robots.txt</th>
-					<th class="px-4 py-2.5">Live probe</th>
+					<th class="px-4 py-2.5">Live HTTP probe</th>
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border">
 				{#each botRows as { bot, probe } (bot.token)}
-					<tr>
+					<tr class="transition-colors hover:bg-muted/30">
 						<td class="px-4 py-3 align-top">
-							<div class="font-mono text-xs font-medium text-foreground">{bot.token}</div>
+							<div class="font-mono text-xs font-semibold text-foreground">{bot.token}</div>
 							<div class="mt-0.5 text-xs text-muted-foreground sm:hidden">{bot.role}</div>
 						</td>
 						<td class="hidden px-4 py-3 align-top text-xs text-muted-foreground sm:table-cell">
@@ -120,7 +132,9 @@
 						</td>
 						<td class="px-4 py-3 align-top">
 							<div class="flex flex-col items-start gap-1">
-								<Badge variant={botBadgeVariant(bot.status)} size="sm">{bot.status}</Badge>
+								<Badge variant={botBadgeVariant(bot.status)} size="sm" class="font-mono">
+									{bot.status}
+								</Badge>
 								<span class="font-mono text-[11px] text-muted-foreground">
 									{bot.matchedGroup ? `via ${bot.matchedGroup}` : 'no matching rule'}
 								</span>
@@ -130,7 +144,9 @@
 							{#if probe}
 								<div class="flex flex-col items-start gap-1">
 									<div class="flex flex-wrap items-center gap-1.5">
-										<Badge variant={botBadgeVariant(probe.status)} size="sm">{probe.status}</Badge>
+										<Badge variant={botBadgeVariant(probe.status)} size="sm" class="font-mono">
+											{probe.status}
+										</Badge>
 										{#if probe.httpStatus !== null}
 											<span class="font-mono text-[11px] text-muted-foreground">
 												HTTP {probe.httpStatus}
@@ -140,7 +156,9 @@
 									<span class="hidden text-xs text-muted-foreground md:block">{probe.reason}</span>
 								</div>
 							{:else}
-								<span class="text-xs text-muted-foreground">Not probed</span>
+								<span class="font-mono text-[11px] text-muted-foreground uppercase">
+									Not probed
+								</span>
 							{/if}
 						</td>
 					</tr>
@@ -150,12 +168,15 @@
 	</div>
 
 	<dl
-		class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 lg:grid-cols-6"
+		class="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-border bg-border sm:grid-cols-3 lg:grid-cols-6"
 	>
 		{#each policyCells as cell (cell.label)}
 			<div class="bg-card px-3 py-2.5">
-				<dt class="font-mono text-[11px] text-muted-foreground">{cell.label}</dt>
-				<dd class={`mt-0.5 text-xs ${toneClass(cell.tone)}`}>{cell.value}</dd>
+				<dt class="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+					<span class={`size-1.5 shrink-0 rounded-[1px] ${toneSquareClass(cell.tone)}`} aria-hidden="true"></span>
+					<span class="truncate">{cell.label}</span>
+				</dt>
+				<dd class={`mt-1 pl-3 text-xs ${toneTextClass(cell.tone)}`}>{cell.value}</dd>
 			</div>
 		{/each}
 	</dl>

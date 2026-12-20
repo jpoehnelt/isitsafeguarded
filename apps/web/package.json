@@ -19,6 +19,7 @@
 		"@benchcutlogic/effect-kit": "catalog:",
 		"@benchcutlogic/ui": "catalog:",
 		"@fontsource-variable/geist": "catalog:",
+		"@fontsource/instrument-serif": "catalog:",
 		"@fontsource/jetbrains-mono": "catalog:",
 		"@isitsafeguarded/core": "workspace:*",
 		"@lucide/svelte": "catalog:",
