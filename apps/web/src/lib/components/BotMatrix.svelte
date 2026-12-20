@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { BotProbeResult, ScanReport } from '@isitsafeguarded/core';
+	import { buildPolicyCells, type PolicyCellTone } from '$lib/policy-signals.js';
 
 	let { report }: { report: ScanReport } = $props();
 
@@ -14,68 +15,7 @@
 		}));
 	});
 
-	const hasClaudeXRobots = $derived(
-		report.headersMeta.claudeTargetedDirectives.some((entry) =>
-			entry.toLowerCase().includes('x-robots-tag')
-		)
-	);
-
-	const policyCells = $derived([
-		{
-			label: 'X-Robots-Tag',
-			value: hasClaudeXRobots
-				? 'Claude rule'
-				: report.headersMeta.xRobotsTags.length > 0
-					? 'Global opt-out'
-					: 'None',
-			tone: hasClaudeXRobots
-				? 'success'
-				: report.headersMeta.xRobotsTags.length > 0
-					? 'warning'
-					: 'muted'
-		},
-		{
-			label: 'HTML meta',
-			value: report.headersMeta.htmlMetaDirectives.length > 0 ? 'Set' : 'None',
-			tone: report.headersMeta.htmlMetaDirectives.length > 0 ? 'success' : 'muted'
-		},
-		{
-			label: 'Content-Signal',
-			value: report.robots.contentSignals.length > 0 ? 'Opt-out' : 'None',
-			tone: report.robots.contentSignals.length > 0 ? 'success' : 'muted'
-		},
-		{
-			label: 'tdmrep.json',
-			value: report.headersMeta.tdmReserved
-				? 'Reserved'
-				: report.headersMeta.tdmRepFound
-					? 'Found'
-					: 'None',
-			tone: report.headersMeta.tdmReserved
-				? 'success'
-				: report.headersMeta.tdmRepFound
-					? 'warning'
-					: 'muted'
-		},
-		{
-			label: '/ai.txt',
-			value: report.headersMeta.aiTxtBlocksClaude
-				? 'Blocks Claude'
-				: report.headersMeta.aiTxtFound
-					? 'Found'
-					: 'None',
-			tone: report.headersMeta.aiTxtBlocksClaude
-				? 'success'
-				: report.headersMeta.aiTxtFound
-					? 'warning'
-					: 'muted'
-		},
-		{
-			label: '/llms.txt',
-			value: report.headersMeta.llmsTxtFound ? 'Present' : 'None',
-			tone: report.headersMeta.llmsTxtFound ? 'info' : 'muted'
-		}
-	] as const);
+	const policyCells = $derived(buildPolicyCells(report));
 
 	function botStatusClass(status: string): string {
 		if (status === 'explicitly-blocked' || status === 'blocked' || status === 'challenged') {
@@ -86,9 +26,10 @@
 		return 'text-muted-foreground';
 	}
 
-	function toneTextClass(tone: 'success' | 'warning' | 'info' | 'muted'): string {
+	function toneTextClass(tone: PolicyCellTone): string {
 		if (tone === 'success') return 'text-success font-medium';
 		if (tone === 'warning') return 'text-warning font-medium';
+		if (tone === 'destructive') return 'text-destructive font-medium';
 		if (tone === 'info') return 'text-info font-medium';
 		return 'text-muted-foreground';
 	}
@@ -159,7 +100,7 @@
 		{#each policyCells as cell (cell.label)}
 			<div>
 				<dt class="font-mono text-[11px] text-muted-foreground">{cell.label}</dt>
-				<dd class={`mt-0.5 text-xs ${toneTextClass(cell.tone)}`}>{cell.value}</dd>
+				<dd title={cell.title} class={`mt-0.5 text-xs ${toneTextClass(cell.tone)}`}>{cell.value}</dd>
 			</div>
 		{/each}
 	</dl>

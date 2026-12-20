@@ -236,4 +236,5 @@ export const MAX_ALLOWED_PAGES = 25;
 export const DEFAULT_PER_REQUEST_TIMEOUT_MS = 8_000;
 export const DEFAULT_TOTAL_TIMEOUT_MS = 25_000;
 export const MAX_RESPONSE_BYTES = 512 * 1024;
+export const PROBE_MAX_RESPONSE_BYTES = 32 * 1024;
 export const SCAN_CONCURRENCY = 4;

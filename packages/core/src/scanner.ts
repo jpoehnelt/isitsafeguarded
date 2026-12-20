@@ -1,4 +1,10 @@
-import { ssrfFetch, type CappedResponse } from '@benchcutlogic/edge-kit/ssrf';
+import { readCappedBytes } from '@benchcutlogic/edge-kit/body';
+import {
+	createPinnedNodeFetch,
+	ssrfFetch,
+	type CappedResponse,
+	type SsrfFetchTransport
+} from '@benchcutlogic/edge-kit/ssrf';
 import * as Clock from 'effect/Clock';
 import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
@@ -10,6 +16,7 @@ import {
 	DEFAULT_TOTAL_TIMEOUT_MS,
 	MAX_ALLOWED_PAGES,
 	MAX_RESPONSE_BYTES,
+	PROBE_MAX_RESPONSE_BYTES,
 	SCAN_CONCURRENCY
 } from './constants.js';
 import {
@@ -26,9 +33,44 @@ import { analyzeRobotsTxt, isHtmlSoft404 } from './robots.js';
 import { computeScoreAndRemediations } from './scoring.js';
 import type { BotProbeResult, PageHarnessAudit, ScanOptions, ScanReport } from './types.js';
 
+const DEFAULT_NODE_TRANSPORT = createPinnedNodeFetch();
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 const BLOCKED_PROBE_STATUSES = new Set([401, 403, 406, 410, 429, 451]);
 const CHALLENGE_MARKER_REGEX =
 	/\b(?:cf-chl-|challenge-platform|just a moment\.\.\.|attention required!\s*\|\s*cloudflare|ddos protection by)\b/i;
+
+function createTruncatingTransport(
+	baseTransport: SsrfFetchTransport,
+	maxBytes: number
+): SsrfFetchTransport {
+	return async (input, init) => {
+		const response = await baseTransport(input, init);
+		if (REDIRECT_STATUSES.has(response.status) && response.headers.get('location') !== null) {
+			return response;
+		}
+		if (
+			response.status < 200 ||
+			response.status > 599 ||
+			NULL_BODY_STATUSES.has(response.status) ||
+			response.body === null
+		) {
+			return response;
+		}
+		const bytes = await Effect.runPromise(
+			readCappedBytes(response, { maxBytes, policy: 'truncate' }),
+			init?.signal ? { signal: init.signal } : undefined
+		);
+		const headers = new Headers(response.headers);
+		headers.delete('content-length');
+		headers.delete('content-encoding');
+		return new Response(bytes.slice(), {
+			status: response.status,
+			statusText: response.statusText,
+			headers
+		});
+	};
+}
 
 export function normalizeTargetUrl(raw: string): Effect.Effect<URL, SafeguardInvalidUrlError> {
 	return Effect.try({
@@ -58,6 +100,7 @@ function mapSsrfError(url: string, error: unknown): SafeguardScanError {
 			readonly _tag: string;
 			readonly reason?: string;
 			readonly address?: string;
+			readonly timeoutMs?: number;
 		};
 		if (tagged._tag === 'InvalidUrlError') {
 			return new SafeguardInvalidUrlError({ url, reason: tagged.reason ?? 'Invalid URL' });
@@ -69,8 +112,11 @@ function mapSsrfError(url: string, error: unknown): SafeguardScanError {
 				...(tagged.address !== undefined ? { address: tagged.address } : {})
 			});
 		}
-		if (tagged._tag === 'SsrfDeadlineExceeded') {
-			return new SafeguardScanTimeoutError({ url, timeoutMs: DEFAULT_PER_REQUEST_TIMEOUT_MS });
+		if (tagged._tag === 'DeadlineExceededError' || tagged._tag === 'SsrfDeadlineExceeded') {
+			return new SafeguardScanTimeoutError({
+				url,
+				timeoutMs: tagged.timeoutMs ?? DEFAULT_PER_REQUEST_TIMEOUT_MS
+			});
 		}
 	}
 	return new SafeguardRequestError({ url, cause: error });
@@ -84,18 +130,20 @@ function fetchSafe(
 		readonly allowHttp: boolean;
 		readonly transport: ScanOptions['transport'];
 		readonly dnsResolve: ScanOptions['dnsResolve'];
-	}
+	},
+	maxResponseBytes?: number
 ): Effect.Effect<CappedResponse, SafeguardScanError> {
+	const maxBytes = maxResponseBytes ?? MAX_RESPONSE_BYTES;
 	return ssrfFetch(url, {
 		totalTimeoutMs: options.perRequestTimeoutMs,
-		maxResponseBytes: MAX_RESPONSE_BYTES,
+		maxResponseBytes: maxBytes,
 		allowHttp: options.allowHttp,
 		headers: {
 			'user-agent': userAgent,
 			accept:
 				'text/html,application/xhtml+xml,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5'
 		},
-		...(options.transport !== undefined ? { fetch: options.transport } : {}),
+		fetch: createTruncatingTransport(options.transport ?? DEFAULT_NODE_TRANSPORT, maxBytes),
 		...(options.dnsResolve !== undefined ? { dnsResolve: options.dnsResolve } : {})
 	}).pipe(Effect.mapError((error) => mapSsrfError(url, error)));
 }
@@ -184,7 +232,7 @@ function detectPageContentType(
 	if (lower.includes('text/markdown') || url.toLowerCase().endsWith('.md')) {
 		return 'markdown';
 	}
-	if (lower.includes('text/plain') || url.toLowerCase().endsWith('/llms.txt')) {
+	if (lower.includes('text/plain') || /\/llms(?:-[a-z0-9-]+)?\.txt$/i.test(url)) {
 		return 'text';
 	}
 	if (lower === '') {
@@ -296,7 +344,12 @@ export const scanWebsite = Effect.fn('isitsafeguarded.scanWebsite')(function* (
 				probes = yield* Effect.forEach(
 					probeBots,
 					(bot) =>
-						fetchSafe(finalUrl.toString(), bot.probeUserAgent, fetchConfig).pipe(
+						fetchSafe(
+							finalUrl.toString(),
+							bot.probeUserAgent,
+							fetchConfig,
+							PROBE_MAX_RESPONSE_BYTES
+						).pipe(
 							Effect.map((response) =>
 								classifyProbeResponse(bot.token, bot.probeUserAgent, response)
 							),

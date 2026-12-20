@@ -286,9 +286,18 @@ function scoreHeadersMeta(headersMeta: HeadersMetaAnalysis, robots: RobotsAnalys
 	const hasContentSignalNo = robots.contentSignals.some((signal) =>
 		/\b(?:ai-train|ai-input)\s*=\s*no\b/i.test(signal)
 	);
+	const hasContentSignalYes = robots.contentSignals.some((signal) =>
+		/\b(?:ai-train|ai-input)\s*=\s*yes\b/i.test(signal)
+	);
 	if (hasContentSignalNo) {
 		score += 3;
-		details.push('robots.txt includes Content-Signal AI opt-out.');
+		details.push(
+			hasContentSignalYes
+				? `robots.txt Content-Signal partially opts out of AI (${robots.contentSignals.join(' | ')}).`
+				: 'robots.txt includes Content-Signal AI opt-out.'
+		);
+	} else if (hasContentSignalYes) {
+		details.push(`robots.txt Content-Signal allows AI (${robots.contentSignals.join(' | ')}).`);
 	}
 	if (headersMeta.tdmReserved) {
 		score += 2;

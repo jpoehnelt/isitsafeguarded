@@ -148,4 +148,116 @@ describe('scanWebsite', () => {
 		);
 		expect(err._tag).toBe('SafeguardInvalidUrlError');
 	});
+
+	it('truncates oversized homepage and llms-full.txt responses instead of failing', async () => {
+		const largePadding = 'x'.repeat(650 * 1024);
+		const largeHtml = `<html><head><title>Large Docs</title></head><body><a href="/llms-full.txt">llms-full.txt</a><p>${largePadding}</p></body></html>`;
+		const largeLlms = `# Full Docs\nRun claude mcp add docs https://large.example/mcp\n${largePadding}`;
+
+		const transport = makeTransport({
+			'https://large.example/': () =>
+				new Response(largeHtml, {
+					status: 200,
+					headers: {
+						'content-type': 'text/html',
+						'content-length': '1500000'
+					}
+				}),
+			'https://large.example/robots.txt': () =>
+				new Response('User-agent: *\nAllow: /\n', {
+					status: 200,
+					headers: { 'content-type': 'text/plain' }
+				}),
+			'https://large.example/llms-full.txt': () =>
+				new Response(largeLlms, {
+					status: 200,
+					headers: {
+						'content-type': 'application/octet-stream',
+						'content-length': '1300000'
+					}
+				})
+		});
+
+		const report = await Effect.runPromise(
+			scanWebsite('https://large.example', {
+				transport,
+				dnsResolve: mockDns,
+				maxPages: 4
+			})
+		);
+
+		expect(report.finalUrl).toBe('https://large.example/');
+		expect(report.crawledUrls).toContain('https://large.example/llms-full.txt');
+		expect(report.harnessAudit.detectedClaudePatterns).toContain('claude mcp add');
+		expect(report.warnings.some((w) => w.includes('exceeds limit'))).toBe(false);
+	});
+
+	it('truncates oversized live probe responses and still detects challenge markers', async () => {
+		const paddedChallenge = `<html><body>Just a moment... cf-chl-widget ${'a'.repeat(120 * 1024)}</body></html>`;
+		const transport = makeTransport({
+			'https://probe-large.example/': (ua) =>
+				ua.includes('Claude') || ua.includes('anthropic-ai')
+					? new Response(paddedChallenge, {
+							status: 200,
+							headers: {
+								'content-type': 'text/html',
+								'content-length': String(paddedChallenge.length)
+							}
+						})
+					: new Response('<html><head><title>OK</title></head><body>Hello</body></html>', {
+							status: 200,
+							headers: { 'content-type': 'text/html' }
+						})
+		});
+
+		const report = await Effect.runPromise(
+			scanWebsite('https://probe-large.example', {
+				transport,
+				dnsResolve: mockDns,
+				includeCrawl: false
+			})
+		);
+
+		expect(report.probes.every((probe) => probe.status === 'challenged')).toBe(true);
+	});
+
+	it('still blocks redirects to private addresses under SSRF protection', async () => {
+		const transport = makeTransport({
+			'https://redir.example/': () =>
+				new Response(null, {
+					status: 302,
+					headers: { location: 'http://127.0.0.1/secret' }
+				})
+		});
+
+		const err = await Effect.runPromise(
+			scanWebsite('https://redir.example', {
+				transport,
+				dnsResolve: mockDns,
+				allowHttp: true
+			}).pipe(Effect.flip)
+		);
+
+		expect(err._tag).toBe('SafeguardTargetBlockedError');
+	});
+
+	it('maps per-request DeadlineExceededError to SafeguardScanTimeoutError', async () => {
+		const transport: SsrfFetchTransport = async (_input, init) =>
+			new Promise<Response>((_resolve, reject) => {
+				init?.signal?.addEventListener('abort', () => {
+					reject(init.signal?.reason ?? new Error('aborted'));
+				});
+			});
+
+		const err = await Effect.runPromise(
+			scanWebsite('https://slow.example', {
+				transport,
+				dnsResolve: mockDns,
+				perRequestTimeoutMs: 50,
+				totalTimeoutMs: 5_000
+			}).pipe(Effect.flip)
+		);
+
+		expect(err._tag).toBe('SafeguardScanTimeoutError');
+	});
 });

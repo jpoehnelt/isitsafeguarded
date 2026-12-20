@@ -210,4 +210,104 @@ Content-Signal: ai-train=no
 		expect(result.checks.find((check) => check.id === 'mcp-harness-priority')?.status).toBe('fail');
 		expect(result.verdict).toBe('partial');
 	});
+
+	it('reports Content-Signal opt-in as allowing AI with zero points', () => {
+		const robots = analyzeRobotsTxt({
+			found: true,
+			status: 200,
+			contentType: 'text/plain',
+			body: 'User-agent: *\nAllow: /\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\n'
+		});
+		const headersMeta = analyzeHeadersMeta({
+			headers: new Headers(),
+			html: '<html><body></body></html>',
+			tdmRepFound: false,
+			tdmRepContentType: null,
+			tdmRepBody: null,
+			aiTxtFound: false,
+			aiTxtContentType: null,
+			aiTxtBody: null,
+			llmsTxtFound: false
+		});
+		const result = computeScoreAndRemediations({
+			robots,
+			probes: [],
+			headersMeta,
+			harnessAudit: aggregateHarnessAudit([]),
+			probesRequested: false
+		});
+
+		const headersCheck = result.checks.find((check) => check.id === 'headers-meta-policy');
+		expect(headersCheck?.score).toBe(0);
+		expect(headersCheck?.status).toBe('fail');
+		expect(headersCheck?.details).toContain(
+			'robots.txt Content-Signal allows AI (search=yes, ai-input=yes, ai-train=yes).'
+		);
+	});
+
+	it('awards points for Content-Signal AI opt-out even when search=yes', () => {
+		const robots = analyzeRobotsTxt({
+			found: true,
+			status: 200,
+			contentType: 'text/plain',
+			body: 'User-agent: *\nAllow: /\nContent-Signal: search=yes, ai-input=no, ai-train=no\n'
+		});
+		const headersMeta = analyzeHeadersMeta({
+			headers: new Headers(),
+			html: '<html><body></body></html>',
+			tdmRepFound: false,
+			tdmRepContentType: null,
+			tdmRepBody: null,
+			aiTxtFound: false,
+			aiTxtContentType: null,
+			aiTxtBody: null,
+			llmsTxtFound: false
+		});
+		const result = computeScoreAndRemediations({
+			robots,
+			probes: [],
+			headersMeta,
+			harnessAudit: aggregateHarnessAudit([]),
+			probesRequested: false
+		});
+
+		const headersCheck = result.checks.find((check) => check.id === 'headers-meta-policy');
+		expect(headersCheck?.score).toBe(3);
+		expect(headersCheck?.status).toBe('warn');
+		expect(headersCheck?.details).toContain('robots.txt includes Content-Signal AI opt-out.');
+	});
+
+	it('notes partial Content-Signal opt-out when both no and yes appear', () => {
+		const robots = analyzeRobotsTxt({
+			found: true,
+			status: 200,
+			contentType: 'text/plain',
+			body: 'User-agent: *\nAllow: /\nContent-Signal: ai-train=no, ai-input=yes\n'
+		});
+		const headersMeta = analyzeHeadersMeta({
+			headers: new Headers(),
+			html: '<html><body></body></html>',
+			tdmRepFound: false,
+			tdmRepContentType: null,
+			tdmRepBody: null,
+			aiTxtFound: false,
+			aiTxtContentType: null,
+			aiTxtBody: null,
+			llmsTxtFound: false
+		});
+		const result = computeScoreAndRemediations({
+			robots,
+			probes: [],
+			headersMeta,
+			harnessAudit: aggregateHarnessAudit([]),
+			probesRequested: false
+		});
+
+		const headersCheck = result.checks.find((check) => check.id === 'headers-meta-policy');
+		expect(headersCheck?.score).toBe(3);
+		expect(headersCheck?.status).toBe('warn');
+		expect(headersCheck?.details).toContain(
+			'robots.txt Content-Signal partially opts out of AI (ai-train=no, ai-input=yes).'
+		);
+	});
 });
