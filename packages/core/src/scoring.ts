@@ -517,7 +517,7 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 
 	const baseScore = botBlockingScore + harnessScore;
 
-	// The headline bonus never changes the checks or CLI threshold.
+	// The headline bonus never changes the checks or base score.
 	const { pages } = input.harnessAudit;
 	const bonus =
 		pages.some((p) => p.openHarnessSignals.length || p.otherProprietarySignals.length) &&

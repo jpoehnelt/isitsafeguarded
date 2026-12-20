@@ -57,7 +57,6 @@
   https://isitsafeguarded.com/api/scan \\
   -H "content-type: application/json" \\
   -d '{"url":"https://example.com"}'`;
-	const cliExample = 'isitsafeguarded https://example.com --json';
 </script>
 
 <SocialHead report={data.report} />
@@ -286,7 +285,7 @@
 			</section>
 
 			<section id="api" aria-labelledby="api-heading" class="scroll-mt-6 space-y-4">
-				<h2 id="api-heading" class="text-base font-semibold tracking-tight">API and CLI</h2>
+				<h2 id="api-heading" class="text-base font-semibold tracking-tight">API</h2>
 
 				<div class="space-y-1.5">
 					<div class="flex items-center justify-between gap-3">
@@ -300,21 +299,6 @@
 						aria-label="HTTP API curl example"
 						class="overflow-x-auto border border-code-border bg-code-bg px-3.5 py-3 font-mono text-xs leading-relaxed text-code-fg"><code
 							>{curlExample}</code
-						></pre>
-				</div>
-
-				<div class="space-y-1.5">
-					<div class="flex items-center justify-between gap-3">
-						<span class="font-mono text-[11px] text-muted-foreground">CLI</span>
-						<CopyButton value={cliExample} label="Copy" size="xs" variant="ghost" />
-					</div>
-					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-					<pre
-						role="region"
-						tabindex="0"
-						aria-label="CLI scan example"
-						class="overflow-x-auto border border-code-border bg-code-bg px-3.5 py-3 font-mono text-xs leading-relaxed text-code-fg"><code
-							>{cliExample}</code
 						></pre>
 				</div>
 			</section>
