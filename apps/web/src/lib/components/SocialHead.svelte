@@ -15,7 +15,7 @@
 			? `${report.score === 1000 ? 'Harness bonus. Base score ' + report.baseScore + '/100. ' : ''}${report.pillars.map((p) => p.label + ' ' + p.score + '/' + p.maxScore).join(' · ')}. Anthropic bots · ${findings?.bots}. Setup guides · ${findings?.docs}.`
 			: scanDescription
 	);
-	const image = $derived(page.url.origin + '/social.png?v=3' + (id ? '&id=' + id : ''));
+	const image = $derived(page.url.origin + '/social.png?v=4' + (id ? '&id=' + id : ''));
 </script>
 
 <svelte:head>
