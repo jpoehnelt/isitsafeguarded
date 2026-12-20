@@ -31,6 +31,7 @@
 		"@benchcutlogic/alchemy-kit": "catalog:",
 		"@benchcutlogic/tsconfig": "catalog:",
 		"@cloudflare/workers-types": "catalog:",
+		"@effect/platform-node": "catalog:",
 		"@sveltejs/adapter-cloudflare": "catalog:",
 		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
