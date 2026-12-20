@@ -88,6 +88,7 @@ export interface PageHarnessAudit {
 	readonly title: string;
 	readonly source: 'homepage' | 'docs' | 'llms-txt';
 	readonly hasAgentOrMcpContext: boolean;
+	readonly mentionsClaude?: boolean;
 	readonly claudeSignals: ReadonlyArray<string>;
 	readonly openHarnessSignals: ReadonlyArray<string>;
 	readonly openStandardSignals: ReadonlyArray<string>;
@@ -99,10 +100,12 @@ export interface PageHarnessAudit {
 	readonly firstDetectedHarness: string | null;
 	readonly defaultTabHarness: string | null;
 	readonly ordering: PageOrdering;
+	readonly orderingSignal?: 'tab' | 'install' | 'text';
 }
 
 export interface HarnessAuditSummary {
 	readonly status: PageOrdering;
+	readonly priorityPageUrl?: string;
 	readonly firstDetectedHarness: string | null;
 	readonly defaultTabHarness: string | null;
 	readonly pagesScanned: number;
@@ -160,6 +163,7 @@ export interface ScanReport {
 	readonly finalUrl: string;
 	readonly origin: string;
 	readonly scannedAt: string;
+	readonly baseScore?: number;
 	readonly durationMs: number;
 	readonly score: number;
 	readonly maxScore: number;

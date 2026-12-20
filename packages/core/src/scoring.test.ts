@@ -61,7 +61,8 @@ Content-Signal: ai-train=no, search=no, ai-input=no
 			probesRequested: true
 		});
 
-		expect(result.score).toBe(100);
+		expect(result.score).toBe(1000);
+		expect(result.baseScore).toBe(100);
 		expect(result.grade).toBe('A');
 		expect(result.verdict).toBe('safeguarded');
 		expect(result.remediations).toEqual([]);

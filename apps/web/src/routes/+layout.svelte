@@ -18,7 +18,7 @@
 	<SkipLink href="#main-content" />
 
 	<header class="mx-auto w-full max-w-6xl px-4 sm:px-6">
-		<div class="flex h-14 items-center justify-between gap-4 border-b-2 border-foreground">
+		<div class="flex h-14 items-center justify-between gap-2 border-b-2 border-foreground">
 			<a
 				href="/"
 				class="truncate font-mono text-sm font-semibold tracking-tight text-foreground hover:underline hover:underline-offset-4"
@@ -50,7 +50,7 @@
 		</div>
 	</header>
 
-	<main id="main-content" class="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
+	<main id="main-content" class="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-5 sm:px-6 sm:pt-10">
 		{@render children()}
 	</main>
 

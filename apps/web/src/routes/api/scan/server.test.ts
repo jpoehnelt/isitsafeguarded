@@ -67,7 +67,7 @@ describe('/api/scan', () => {
 		expect(res.headers.get('x-scan-cache')).toBe('HIT');
 		expect(res.headers.get('x-scan-cached-at')).toBeTruthy();
 		const body = (await res.json()) as { score: number };
-		expect(body.score).toBe(100);
+		expect(body.score).toBe(1000);
 	});
 
 	it('returns 415 when POST is not application/json', async () => {

@@ -26,6 +26,8 @@ export function formatTerminalReport(
 	lines.push(
 		`Score: ${report.score}/${report.maxScore} (${report.grade}) | Verdict: ${verdictLabel(report.verdict)} | ${report.durationMs}ms | ${report.crawledUrls.length} page(s)`
 	);
+	if (report.score === 1000)
+		lines.push(`Harness bonus for no Claude mentions. Base audit score ${report.baseScore}/100.`);
 	lines.push(report.summary);
 	lines.push('');
 
@@ -63,6 +65,8 @@ export function formatTerminalReport(
 	}
 
 	lines.push(`Harness audit: ${report.harnessAudit.status}`);
+	if (report.harnessAudit.priorityPageUrl)
+		lines.push('Ordering based on ' + report.harnessAudit.priorityPageUrl);
 	if (report.harnessAudit.firstDetectedHarness !== null) {
 		lines.push(`  First harness: ${report.harnessAudit.firstDetectedHarness}`);
 	}
@@ -114,6 +118,8 @@ export function formatMarkdownReport(report: ScanReport): string {
 		`Score: **${report.score}/${report.maxScore} (${report.grade})** | Verdict: **${verdictLabel(report.verdict)}** | Duration: ${report.durationMs}ms | Pages scanned: ${report.crawledUrls.length}`
 	);
 	lines.push('');
+	if (report.score === 1000)
+		lines.push(`Harness bonus for no Claude mentions. Base audit score ${report.baseScore}/100.`);
 	lines.push(report.summary);
 	lines.push('');
 
@@ -152,6 +158,8 @@ export function formatMarkdownReport(report: ScanReport): string {
 	lines.push('## Harness audit');
 	lines.push('');
 	lines.push(`Overall ordering: \`${report.harnessAudit.status}\``);
+	if (report.harnessAudit.priorityPageUrl)
+		lines.push('Ordering based on ' + report.harnessAudit.priorityPageUrl);
 	if (report.harnessAudit.firstDetectedHarness !== null) {
 		lines.push(`First detected harness: \`${report.harnessAudit.firstDetectedHarness}\``);
 	}

@@ -12,6 +12,7 @@ const edgeHandle = createEdgeSecurityHandle({
 	methodRules: [
 		{ pattern: '/', methods: ['GET', 'POST'] },
 		{ pattern: '/api/scan', methods: ['GET', 'POST'] },
+		{ pattern: '/social.png', methods: ['GET', 'HEAD'] },
 		{ pattern: '/healthz', methods: ['GET'] },
 		{ pattern: '/robots.txt', methods: ['GET'] }
 	],

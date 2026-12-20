@@ -35,12 +35,12 @@
 
 	<dl class="grid grid-cols-1 gap-x-6 gap-y-4 border-b border-border py-4 sm:grid-cols-2 lg:grid-cols-4">
 		<div>
-			<dt class="text-xs font-medium text-muted-foreground">First harness</dt>
-			<dd class="mt-1 text-sm font-semibold text-foreground">
+			<dt class="text-xs font-medium text-muted-foreground">First mention</dt>
+			<dd class="mt-1 wrap-anywhere text-sm font-semibold text-foreground">
 				{report.harnessAudit.firstDetectedHarness ?? 'None detected'}
 			</dd>
 			{#if report.harnessAudit.defaultTabHarness}
-				<dd class="mt-0.5 font-mono text-[11px] text-muted-foreground">
+				<dd class="mt-0.5 wrap-anywhere font-mono text-[11px] text-muted-foreground">
 					Default tab: {report.harnessAudit.defaultTabHarness}
 				</dd>
 			{/if}
@@ -79,7 +79,7 @@
 			<div class="font-medium text-foreground">Claude-first tab groups</div>
 			<ul class="mt-1 space-y-1 font-mono text-muted-foreground">
 				{#each report.harnessAudit.tabGroups.filter((g) => g.claudeFirst) as group, i (`tab-${i}`)}
-					<li class="break-words">
+					<li class="wrap-anywhere">
 						{formatPageLabel(group.pageUrl, report.origin)}: [{group.items.join(', ')}]{group.activeItem
 							? ` (active: ${group.activeItem})`
 							: ''}
@@ -100,13 +100,13 @@
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border">
-				{#each report.harnessAudit.pages as page (page.url)}
+				{#each report.harnessAudit.pages as page, i (page.url + i)}
 					<tr>
 						<td class="py-3 pr-4 align-top" title={page.url}>
 							<div class="font-mono text-xs font-medium whitespace-nowrap text-foreground">
 								{formatPageLabel(page.url, report.origin)}
 							</div>
-							<div class="mt-0.5 font-mono text-[11px] text-muted-foreground">{page.source}</div>
+							<div class="mt-0.5 font-mono text-[11px] text-muted-foreground">{page.url === report.harnessAudit.priorityPageUrl ? 'Used for priority' : page.source}</div>
 						</td>
 						<td class="py-3 pr-4 align-top">
 							<span class={`font-mono text-xs font-semibold whitespace-nowrap ${orderingTextClass(page.ordering)}`}>

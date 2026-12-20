@@ -3,7 +3,9 @@ import { fail, redirect } from '@sveltejs/kit';
 import * as Result from 'effect/Result';
 import { readAppConfig } from '$lib/server/config.js';
 import { readCappedFormParams } from '$lib/server/form.js';
-import { extractClientIp } from '$lib/server/rate-limit.js';
+import { saveSnapshot } from '$lib/server/reports.js';
+import { readWorkerEnv } from '$lib/server/env.js';
+import { checkScanRateLimits, extractClientIp } from '$lib/server/rate-limit.js';
 import { runServerResult } from '$lib/server/runtime.js';
 import {
 	executeHardenedScan,
@@ -142,6 +144,43 @@ export const load: PageServerLoad = async ({ url, request }) => {
 };
 
 export const actions: Actions = {
+	share: async ({ request, getClientAddress }) => {
+		const params = await runServerResult(readCappedFormParams(request), { signal: request.signal });
+		if (Result.isFailure(params)) return fail(400, { shareError: 'Invalid share request.' });
+		const fields = params.success;
+		const outcome = await runServerResult(
+			lookupCachedScan(fields.get('url') ?? '', {
+				includeProbes: fields.get('probes') === '1',
+				includeCrawl: fields.get('crawl') === '1',
+				maxPages: parseMaxPages(fields.get('maxPages'))
+			}),
+			{ signal: request.signal }
+		);
+		if (
+			Result.isFailure(outcome) ||
+			!outcome.success.report ||
+			outcome.success.report.scannedAt !== fields.get('scannedAt')
+		) {
+			return fail(409, { shareError: 'This result is no longer current. Scan again to share it.' });
+		}
+		const report = outcome.success.report;
+		const env = readWorkerEnv();
+		const limit = await checkScanRateLimits({
+			clientIp: 'share:' + extractClientIp(request, safeGetClientAddress(getClientAddress)),
+			targetHost: 'share:' + new URL(report.finalUrl).hostname,
+			ipLimiter: env.SCAN_RATE_LIMIT,
+			targetLimiter: env.TARGET_RATE_LIMIT
+		});
+		if (!limit.allowed)
+			return fail(429, { shareError: 'Too many share requests. Try again in a minute.' });
+		let id: string;
+		try {
+			id = await saveSnapshot(report);
+		} catch {
+			return fail(503, { shareError: 'Could not save the scan. Please try again.' });
+		}
+		throw redirect(303, '/report/' + id);
+	},
 	scan: async ({ request, url, getClientAddress }) => {
 		const config = readAppConfig();
 		const fallbackQuery: ScanQuery = {
