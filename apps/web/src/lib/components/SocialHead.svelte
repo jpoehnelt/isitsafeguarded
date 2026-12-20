@@ -1,19 +1,21 @@
 <script lang="ts">
+	import { scanDescription, previewFindings } from '$lib/social-copy.js';
 	import { page } from '$app/state';
 	import type { ScanReport } from '@isitsafeguarded/core';
 	let { report, id }: { report?: ScanReport | null; id?: string } = $props();
 
 	const title = $derived(
 		report
-			? `${new URL(report.finalUrl).hostname} · ${report.score === 1000 ? '1,000 points' : report.score + '/100'} · isitsafeguarded`
-			: 'Is it safeguarded?'
+			? `${new URL(report.finalUrl).hostname} · ${report.score === 1000 ? '1,000 points' : report.score + '/100'} · Anthropic bots and Claude setup`
+			: 'Does your site block Anthropic bots? Do your docs put Claude first?'
 	);
+	const findings = $derived(report ? previewFindings(report) : null);
 	const description = $derived(
 		report
-			? `${report.score === 1000 ? 'Harness bonus. Base score ' + report.baseScore + '/100. ' : ''}Grade ${report.grade} · ${report.verdict}. ${report.summary}`
-			: 'Check how a site handles Anthropic bots and whether its setup guides put Claude first.'
+			? `${report.score === 1000 ? 'Harness bonus. Base score ' + report.baseScore + '/100. ' : ''}${report.pillars.map((p) => p.label + ' ' + p.score + '/' + p.maxScore).join(' · ')}. Anthropic bots · ${findings?.bots}. Setup guides · ${findings?.docs}.`
+			: scanDescription
 	);
-	const image = $derived(page.url.origin + '/social.png' + (id ? '?id=' + id : ''));
+	const image = $derived(page.url.origin + '/social.png?v=3' + (id ? '&id=' + id : ''));
 </script>
 
 <svelte:head>
@@ -27,12 +29,10 @@
 	<meta property="og:image:type" content="image/png" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
-	<meta
-		property="og:image:alt"
-		content={id ? title : 'Is it safeguarded? Anthropic bot and harness audit'}
-	/>
+	<meta property="og:image:alt" content={id ? title + ' · ' + description : scanDescription} />
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content={title} />
 	<meta name="twitter:description" content={description} />
 	<meta name="twitter:image" content={image} />
+	<meta name="twitter:image:alt" content={id ? title + ' · ' + description : scanDescription} />
 </svelte:head>

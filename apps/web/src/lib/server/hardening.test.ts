@@ -38,7 +38,7 @@ describe('server hardening helpers', () => {
 			includeCrawl: false,
 			maxPages: 10
 		});
-		expect(keyFull).toMatch(/^scan:v2:[0-9a-f]{64}$/);
+		expect(keyFull).toMatch(/^scan:v3:[0-9a-f]{64}$/);
 		expect(keyFull).not.toBe(keyNoCrawl);
 	});
 
@@ -69,16 +69,16 @@ describe('server hardening helpers', () => {
 		};
 
 		const now = 1_700_000_000_000;
-		const record = await writeCachedScan('scan:v2:test', SAFE_FIXTURE_REPORT, kv, now);
+		const record = await writeCachedScan('scan:v3:test', SAFE_FIXTURE_REPORT, kv, now);
 		expect(getCooldownRemainingSeconds(record, now + 15_000)).toBe(45);
 		expect(getCooldownRemainingSeconds(record, now + 61_000)).toBe(0);
 
 		clearInMemoryScanCache();
-		const fromKv = await readCachedScan('scan:v2:test', kv, now + 1_000);
+		const fromKv = await readCachedScan('scan:v3:test', kv, now + 1_000);
 		expect(fromKv?.report.score).toBe(1000);
 		expect(reads).toBe(1);
 
-		const fromL1 = await readCachedScan('scan:v2:test', kv, now + 2_000);
+		const fromL1 = await readCachedScan('scan:v3:test', kv, now + 2_000);
 		expect(fromL1?.report.score).toBe(1000);
 		expect(reads).toBe(1);
 	});

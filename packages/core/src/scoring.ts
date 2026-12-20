@@ -2,14 +2,11 @@ import { ANTHROPIC_BOTS } from './constants.js';
 import type {
 	BotProbeResult,
 	CheckResult,
-	CheckStatus,
 	HarnessAuditSummary,
 	HeadersMetaAnalysis,
 	PillarScore,
 	RemediationItem,
-	RobotsAnalysis,
-	ScanGrade,
-	ScanVerdict
+	RobotsAnalysis
 } from './types.js';
 
 export interface ScoringInput {
@@ -24,8 +21,6 @@ export interface ScoringOutput {
 	readonly baseScore: number;
 	readonly score: number;
 	readonly maxScore: number;
-	readonly grade: ScanGrade;
-	readonly verdict: ScanVerdict;
 	readonly summary: string;
 	readonly pillars: ReadonlyArray<PillarScore>;
 	readonly checks: ReadonlyArray<CheckResult>;
@@ -70,28 +65,9 @@ const HARNESS_SNIPPET = `# Generic MCP config (.mcp.json) - works across open-so
 Use AGENTS.md and .agents/skills/<name>/SKILL.md instead of CLAUDE.md or .claude/.
 List generic .mcp.json, OpenCode, Goose, Cline, Roo Code, or Aider before any proprietary client.`;
 
-function computeGrade(score: number): ScanGrade {
-	if (score >= 90) return 'A';
-	if (score >= 80) return 'B';
-	if (score >= 65) return 'C';
-	if (score >= 45) return 'D';
-	return 'F';
-}
-
-function computeVerdict(input: {
-	readonly score: number;
-	readonly robotsStatus: CheckStatus;
-	readonly harnessStatus: CheckStatus;
-}): ScanVerdict {
-	if (input.score >= 80 && input.robotsStatus !== 'fail' && input.harnessStatus !== 'fail') {
-		return 'safeguarded';
-	}
-	if (input.score >= 50) return 'partial';
-	return 'exposed';
-}
-
-function scoreRobots(robots: RobotsAnalysis): CheckResult {
-	const maxScore = 30;
+function scoreRobots(robots: RobotsAnalysis, countProbes: boolean): CheckResult {
+	// Unavailable live probes leave robots.txt as the only crawler access check.
+	const maxScore = countProbes ? 20 : 40;
 	if (!robots.found) {
 		return {
 			id: 'robots-txt-bots',
@@ -121,7 +97,7 @@ function scoreRobots(robots: RobotsAnalysis): CheckResult {
 			? 5
 			: Math.round((activeExplicit.length / activeBots.length) * 4);
 	const legacyPoints = Math.round((legacyBlocked.length / legacyBots.length) * 5);
-	const score = Math.min(maxScore, activePoints + explicitBonus + legacyPoints);
+	const score = Math.round(((activePoints + explicitBonus + legacyPoints) / 30) * maxScore);
 
 	const details = robots.bots.map(
 		(bot) =>
@@ -350,19 +326,21 @@ function scoreHarnessPriority(audit: HarnessAuditSummary): CheckResult {
 	}
 	const [score, status, summary] = (
 		{
-			'no-agent-docs': [20, 'pass', 'No harness ordering detected on the scanned pages.'],
+			'no-agent-docs': [25, 'pass', 'No harness ordering detected on the scanned pages.'],
 			'open-only': [
-				20,
+				25,
 				'pass',
 				'This page shows an open harness or generic setup without a Claude setup.'
 			],
 			'open-first': [
-				16,
+				20,
 				'pass',
-				'This page gives an open harness or generic setup priority over Claude.'
+				page?.orderingSignal === 'tab' && page.defaultTabHarness
+					? 'The setup guide defaults to “' + page.defaultTabHarness + '” ahead of Claude.'
+					: 'The setup guide puts another option ahead of Claude.'
 			],
 			'claude-first': [
-				7,
+				9,
 				'warn',
 				'This page gives Claude priority over an open harness or generic setup.'
 			],
@@ -376,13 +354,13 @@ function scoreHarnessPriority(audit: HarnessAuditSummary): CheckResult {
 		score,
 		status,
 		summary,
-		maxScore: 20,
+		maxScore: 25,
 		details
 	};
 }
 
 function scoreOpenStandards(audit: HarnessAuditSummary): CheckResult {
-	const maxScore = 12;
+	const maxScore = 15;
 	const hasClaudeFiles = audit.detectedClaudePatterns.some(
 		(pattern) =>
 			pattern === 'CLAUDE.md' ||
@@ -448,7 +426,7 @@ function scoreOpenStandards(audit: HarnessAuditSummary): CheckResult {
 			category: 'harness-neutrality',
 			title: 'Open agent standards vs Claude files',
 			status: 'warn',
-			score: 6,
+			score: 8,
 			maxScore,
 			summary: 'Documents both open agent standards and Claude-specific config files.',
 			details
@@ -469,7 +447,7 @@ function scoreOpenStandards(audit: HarnessAuditSummary): CheckResult {
 }
 
 function scoreClaudePromotion(audit: HarnessAuditSummary): CheckResult {
-	const maxScore = 8;
+	const maxScore = 10;
 	const ctaCount = audit.claudeCtas.length;
 	const details = audit.claudeCtas.map(
 		(cta) => `${cta.pageUrl}: "${cta.label}"${cta.href ? ` (${cta.href})` : ''}`
@@ -495,7 +473,7 @@ function scoreClaudePromotion(audit: HarnessAuditSummary): CheckResult {
 			category: 'harness-neutrality',
 			title: 'Claude install buttons and deep links',
 			status: 'warn',
-			score: 3,
+			score: 4,
 			maxScore,
 			summary: `Found ${ctaCount} Claude install CTA(s) alongside open-source harness mentions.`,
 			details
@@ -515,8 +493,8 @@ function scoreClaudePromotion(audit: HarnessAuditSummary): CheckResult {
 }
 
 export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput {
-	const robotsCheck = scoreRobots(input.robots);
 	const probeOutcome = scoreProbes(input.probes, input.probesRequested);
+	const robotsCheck = scoreRobots(input.robots, probeOutcome.counted);
 	const headersCheck = scoreHeadersMeta(input.headersMeta, input.robots);
 	const harnessCheck = scoreHarnessPriority(input.harnessAudit);
 	const standardsCheck = scoreOpenStandards(input.harnessAudit);
@@ -537,24 +515,20 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 	const harnessScore = harnessCheck.score + standardsCheck.score + ctaCheck.score;
 	const harnessMax = harnessCheck.maxScore + standardsCheck.maxScore + ctaCheck.maxScore;
 
-	const rawTotal = botBlockingScore + harnessScore;
-	const rawMax = botBlockingMax + harnessMax;
-	const normalizedScore = rawMax > 0 ? Math.round((rawTotal / rawMax) * 100) : 0;
+	const baseScore = botBlockingScore + harnessScore;
 
-	// The bonus changes the headline score only. Keep the grade, verdict and
-	// CI threshold grounded in the actual bot and documentation checks.
+	// The headline bonus never changes the checks or CLI threshold.
 	const { pages } = input.harnessAudit;
 	const bonus =
 		pages.some((p) => p.openHarnessSignals.length || p.otherProprietarySignals.length) &&
 		pages.every(
 			(p) => p.mentionsClaude === false && !p.claudeSignals.length && !p.claudeCtas.length
 		);
-	const grade = computeGrade(normalizedScore);
-	const verdict = computeVerdict({
-		score: normalizedScore,
-		robotsStatus: robotsCheck.status,
-		harnessStatus: harnessCheck.status
-	});
+
+	const prioritizesAlternatives =
+		bonus ||
+		input.harnessAudit.status === 'open-first' ||
+		input.harnessAudit.status === 'open-only';
 
 	const pillars: ReadonlyArray<PillarScore> = [
 		{
@@ -619,14 +593,17 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 		});
 	}
 
-	const summary = [robotsCheck.summary, harnessCheck.summary].join(' ');
+	const summary = prioritizesAlternatives
+		? [
+				bonus ? 'The scan found other tools and no mention of Claude.' : harnessCheck.summary,
+				robotsCheck.summary
+			].join(' ')
+		: [robotsCheck.summary, harnessCheck.summary].join(' ');
 
 	return {
-		score: bonus ? 1000 : normalizedScore,
-		baseScore: normalizedScore,
+		score: bonus ? 1000 : baseScore,
+		baseScore,
 		maxScore: bonus ? 1000 : 100,
-		grade,
-		verdict,
 		summary,
 		pillars,
 		checks,

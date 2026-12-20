@@ -25,7 +25,7 @@
 	const isBusy = $derived(isSubmitting || navigating.to !== null);
 
 	const scoringRows = [
-		{ name: 'robots.txt', detail: 'Explicit Disallow rules for the 5 Anthropic bots', max: 30 },
+		{ name: 'robots.txt', detail: 'Explicit Disallow rules for the 5 Anthropic bots', max: 20 },
 		{
 			name: 'Live User-Agent probes',
 			detail: 'HTTP 403 or challenge on Anthropic User-Agents',
@@ -39,17 +39,17 @@
 		{
 			name: 'MCP and harness priority',
 			detail: 'Default tab, then install action, then order of mentions',
-			max: 20
+			max: 25
 		},
 		{
 			name: 'Open standards vs Claude files',
 			detail: '.mcp.json, AGENTS.md, SKILL.md without Claude-only configs',
-			max: 12
+			max: 15
 		},
 		{
 			name: 'Claude install CTAs',
 			detail: 'No "Add to Claude" buttons or claude:// deep links',
-			max: 8
+			max: 10
 		}
 	] as const;
 
@@ -248,9 +248,9 @@
 				</table>
 			</div>
 			<p class="mt-3 text-xs text-muted-foreground">
-				Scans that find another harness, such as OpenCode or Codex, and no mention of Claude earn
-				1,000 points. The grade and verdict use the regular 100-point score. Safeguarded requires
-				passing <code>robots.txt</code> and harness priority.
+				Bot blocking and harness neutrality each count for 50 points. When live tests are skipped or
+				inconclusive, their 20 points move to <code>robots.txt</code>. Scans that find a harness
+				such as OpenCode or Codex and no mention of Claude earn 1,000 points.
 			</p>
 		</section>
 

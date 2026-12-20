@@ -12,8 +12,6 @@ function makeReport(url: string, score: number): ScanReport {
 		durationMs: 10,
 		score,
 		maxScore: 100,
-		grade: score >= 90 ? 'A' : 'F',
-		verdict: score >= 80 ? 'safeguarded' : 'exposed',
 		summary: 'Summary.',
 		pillars: [],
 		checks: [],

@@ -9,12 +9,6 @@ function statusTag(status: CheckStatus, color: boolean): string {
 	return `\x1b[36m[${label}]\x1b[0m`;
 }
 
-function verdictLabel(verdict: ScanReport['verdict']): string {
-	if (verdict === 'safeguarded') return 'Safeguarded';
-	if (verdict === 'partial') return 'Partial';
-	return 'Exposed';
-}
-
 export function formatTerminalReport(
 	report: ScanReport,
 	options: { readonly color?: boolean } = {}
@@ -24,7 +18,7 @@ export function formatTerminalReport(
 
 	lines.push(`${report.finalUrl}`);
 	lines.push(
-		`Score: ${report.score}/${report.maxScore} (${report.grade}) | Verdict: ${verdictLabel(report.verdict)} | ${report.durationMs}ms | ${report.crawledUrls.length} page(s)`
+		`Score: ${report.score}/${report.maxScore} | ${report.durationMs}ms | ${report.crawledUrls.length} page(s)`
 	);
 	if (report.score === 1000)
 		lines.push(`Harness bonus for no Claude mentions. Base audit score ${report.baseScore}/100.`);
@@ -115,7 +109,7 @@ export function formatMarkdownReport(report: ScanReport): string {
 	lines.push(`# isitsafeguarded report: ${report.finalUrl}`);
 	lines.push('');
 	lines.push(
-		`Score: **${report.score}/${report.maxScore} (${report.grade})** | Verdict: **${verdictLabel(report.verdict)}** | Duration: ${report.durationMs}ms | Pages scanned: ${report.crawledUrls.length}`
+		`Score: **${report.score}/${report.maxScore}** | Duration: ${report.durationMs}ms | Pages scanned: ${report.crawledUrls.length}`
 	);
 	lines.push('');
 	if (report.score === 1000)
@@ -123,6 +117,9 @@ export function formatMarkdownReport(report: ScanReport): string {
 	lines.push(report.summary);
 	lines.push('');
 
+	for (const pillar of report.pillars)
+		lines.push(`- ${pillar.label} · ${pillar.score}/${pillar.maxScore}`);
+	lines.push('');
 	lines.push('## Checks');
 	lines.push('');
 	lines.push('| Check | Status | Score | Summary |');

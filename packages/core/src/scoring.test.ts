@@ -5,7 +5,7 @@ import { analyzeRobotsTxt } from './robots.js';
 import { computeScoreAndRemediations } from './scoring.js';
 
 describe('computeScoreAndRemediations', () => {
-	it('grades a fully safeguarded site as A / safeguarded with no remediations', () => {
+	it('awards full marks with no remediations', () => {
 		const robots = analyzeRobotsTxt({
 			found: true,
 			status: 200,
@@ -63,12 +63,10 @@ Content-Signal: ai-train=no, search=no, ai-input=no
 
 		expect(result.score).toBe(1000);
 		expect(result.baseScore).toBe(100);
-		expect(result.grade).toBe('A');
-		expect(result.verdict).toBe('safeguarded');
 		expect(result.remediations).toEqual([]);
 	});
 
-	it('grades an exposed site as F / exposed with remediations', () => {
+	it('reports zero points with remediations', () => {
 		const robots = analyzeRobotsTxt({
 			found: true,
 			status: 200,
@@ -110,8 +108,6 @@ Content-Signal: ai-train=no, search=no, ai-input=no
 		});
 
 		expect(result.score).toBe(0);
-		expect(result.grade).toBe('F');
-		expect(result.verdict).toBe('exposed');
 		expect(result.remediations.map((item) => item.id)).toEqual([
 			'remediate-robots-txt',
 			'remediate-waf',
@@ -155,10 +151,11 @@ Content-Signal: ai-train=no
 		});
 
 		expect(result.score).toBe(100);
+		expect(result.pillars.map((p) => p.maxScore)).toEqual([50, 50]);
 		expect(result.checks.find((check) => check.id === 'live-ua-probes')?.status).toBe('info');
 	});
 
-	it('caps verdict at partial when score is 80+ but MCP docs are claude-only', () => {
+	it('separates full bot points from a Claude-only setup', () => {
 		const robots = analyzeRobotsTxt({
 			found: true,
 			status: 200,
@@ -207,9 +204,13 @@ Content-Signal: ai-train=no
 			probesRequested: true
 		});
 
-		expect(result.score).toBe(80);
+		expect(result.score).toBe(75);
+		expect(result.pillars.map((p) => [p.score, p.maxScore])).toEqual([
+			[50, 50],
+			[25, 50]
+		]);
+		expect(result.checks.map((c) => c.maxScore)).toEqual([20, 20, 10, 25, 15, 10]);
 		expect(result.checks.find((check) => check.id === 'mcp-harness-priority')?.status).toBe('fail');
-		expect(result.verdict).toBe('partial');
 	});
 
 	it('reports Content-Signal opt-in as allowing AI with zero points', () => {

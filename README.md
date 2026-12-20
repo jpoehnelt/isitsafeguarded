@@ -12,19 +12,16 @@ Website scanner (`isitsafeguarded.com`) that checks whether a site blocks Anthro
 
 The base score runs from 0 to 100 across two pillars.
 
-- Bot blocking (60 points):
-  - `robots.txt` coverage for `ClaudeBot`, `Claude-User`, `Claude-SearchBot`, `anthropic-ai`, and `Claude-Web` (30 points)
-  - Live User-Agent probes for `ClaudeBot`, `Claude-User`, `Claude-SearchBot`, and `anthropic-ai` (20 points; omitted from the denominator when skipped or when the baseline request is inconclusive)
+- Bot blocking (50 points):
+  - `robots.txt` coverage for `ClaudeBot`, `Claude-User`, `Claude-SearchBot`, `anthropic-ai`, and `Claude-Web` (20 points)
+  - Live User-Agent probes for `ClaudeBot`, `Claude-User`, `Claude-SearchBot`, and `anthropic-ai` (20 points, reassigned to `robots.txt` when skipped or entirely inconclusive)
   - HTTP `X-Robots-Tag`, HTML `<meta>` tags, `/.well-known/tdmrep.json`, and `/ai.txt` (10 points)
-- Harness neutrality (40 points):
-  - MCP and agent-harness priority (20 points). The requested page takes precedence. A default setup tab outweighs an install action, which outweighs text order. Linked docs and then `/llms.txt` supply a fallback.
-  - Open agent standards such as `AGENTS.md`, `.agents/`, `SKILL.md`, and generic `.mcp.json` / `mcpServers` configs (12 points)
-  - Absence of Claude-specific install buttons or deep links (8 points)
+- Harness neutrality (50 points):
+  - MCP and agent-harness priority (25 points). The requested page takes precedence. A default setup tab outweighs an install action, which outweighs text order. Linked docs and then `/llms.txt` supply a fallback.
+  - Open agent standards such as `AGENTS.md`, `.agents/`, `SKILL.md`, and generic `.mcp.json` / `mcpServers` configs (15 points)
+  - Absence of Claude-specific install buttons or deep links (10 points)
 
-Grades: `A` (90+), `B` (80+), `C` (65+), `D` (45+), `F` (below 45).
-Verdicts: `safeguarded` (80+ with neither `robots.txt` nor MCP harness priority failing), `partial` (50-79, or 80+ when one of those checks fails), `exposed` (below 50).
-
-A scan earns 1,000 points if it finds a recognized harness (including Codex or Cursor) and no Claude mentions on any scanned page. Standards alone do not qualify. The API returns `score` and `maxScore` of 1000 for that result. The grade, verdict, and CLI threshold use `baseScore` out of 100.
+A scan earns 1,000 points if it finds a recognized harness (including Codex or Cursor) and no Claude mentions on any scanned page. Standards alone do not qualify. The API returns `score` and `maxScore` of 1000 for that result. The CLI threshold uses `baseScore` out of 100.
 
 ## Sharing
 
