@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { SAFE_FIXTURE_REPORT as report } from './server/fixtures.js';
+import { previewFindings, scanDescription } from './social-copy.js';
+
+describe('social previews', () => {
+	it('names the two checks and reports the scan findings', () => {
+		expect(scanDescription).toContain('blocks Anthropic bots');
+		expect(scanDescription).toContain('Claude first');
+		expect(
+			previewFindings({
+				...report,
+				probes: report.probes.map((p) => ({ ...p, status: 'allowed' }))
+			})
+		).toEqual({ bots: '4/4 requests allowed', docs: 'No Claude setup' });
+	});
+	it('distinguishes missing evidence from bot blocking and a Claude default', () => {
+		expect(
+			previewFindings({
+				...report,
+				probes: [],
+				harnessAudit: { ...report.harnessAudit, status: 'no-agent-docs' }
+			})
+		).toEqual({ bots: 'Test skipped', docs: 'No ordering found' });
+		expect(
+			previewFindings({
+				...report,
+				probes: report.probes.map((p) => ({ ...p, status: 'inconclusive' })),
+				harnessAudit: { ...report.harnessAudit, status: 'claude-first' }
+			})
+		).toEqual({ bots: 'Inconclusive', docs: 'Yes, Claude first' });
+	});
+});

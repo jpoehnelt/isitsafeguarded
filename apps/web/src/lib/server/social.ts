@@ -1,3 +1,4 @@
+import { previewFindings } from '../social-copy.js';
 import { decode, encode } from 'fast-png';
 import type { ScanReport } from '@isitsafeguarded/core';
 
@@ -51,52 +52,47 @@ export function socialImage(report?: ScanReport) {
 			data[(55 + Math.floor(i / icon.width)) * width + 64 + (i % icon.width)] = 1;
 	}
 	text('isitsafeguarded.com', 108, 54, 32);
+	text('WEBSITE SCAN', 894, 54, 32, 190);
 	rectangle(64, 120, 1072, 2, 4);
 	if (report) {
 		const host = new URL(report.finalUrl).hostname;
 		text(
 			host.length > 49 ? host.slice(0, 22) + '...' + host.slice(-24) : host,
 			64,
-			150,
+			138,
 			host.length > 33 ? 36 : 52
 		);
 		const bonus = report.score === 1000;
-		text(bonus ? '1,000' : String(report.score), 58, 232, 170);
+		text(bonus ? '1,000' : String(report.score), 58, 203, 162);
 		text(
 			bonus ? 'POINTS' : '/100',
 			bonus ? 590 : 72 + String(report.score).length * 102,
-			315,
+			280,
 			55,
 			165
 		);
-		text(report.verdict.toUpperCase(), 822, 253, 44);
+		text(report.verdict.toUpperCase(), 822, 222, 44);
 		text(
 			'Grade ' + report.grade + (bonus ? '  ' + report.baseScore + '/100' : ''),
 			822,
-			320,
+			290,
 			30,
 			180
 		);
-		if (bonus) text('Harness bonus / No Claude mentions', 64, 424, 28, 195);
-		for (const [index, pillar] of report.pillars.entries()) {
-			const left = 64 + index * 558;
-			text(pillar.label, left, 490, 28);
-			text(pillar.score + '/' + pillar.maxScore, left + 426, 490, 28);
-			const fraction = pillar.maxScore ? pillar.score / pillar.maxScore : 0;
-			for (let i = 0; i < 20; i++)
-				rectangle(
-					left + i * 26,
-					548,
-					22,
-					22,
-					i < Math.round(fraction * 20) ? (fraction >= 0.8 ? 1 : fraction >= 0.45 ? 2 : 3) : 4
-				);
-		}
+		if (bonus) text('Bonus for naming other tools without mentioning Claude', 64, 370, 28, 200);
+		const { bots, docs } = previewFindings(report);
+		rectangle(64, 426, 1072, 2, 4);
+		text('Does it block Anthropic bots?', 64, 460, 34);
+		text(bots, 1136 - bots.length * 19, 460, 32, 210);
+		rectangle(64, 525, 1072, 2, 4);
+		text('Do its docs put Claude first?', 64, 555, 34);
+		text(docs, 1136 - docs.length * 19, 555, 32, 210);
 	} else {
-		text('Is it', 60, 163, 106);
-		text('safeguarded?', 60, 273, 130);
-		text('Check Anthropic bot access and Claude-first docs.', 64, 479, 35, 196);
-		for (let i = 0; i < 40; i++) rectangle(64 + i * 27, 557, 23, 18, i < 32 ? 1 : 4);
+		text('Does your site block', 60, 150, 80);
+		text('Anthropic bots?', 60, 232, 80);
+		rectangle(64, 363, 1072, 2, 4);
+		text('Do your setup docs', 60, 406, 80);
+		text('put Claude first?', 60, 488, 80);
 	}
 	return encode({ width, height, channels: 1, data, palette }, { zlib: { level: 1 } });
 }

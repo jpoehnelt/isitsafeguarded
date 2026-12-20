@@ -22,9 +22,11 @@
 		cacheInfo?: ScanCacheMeta | null;
 	} = $props();
 
+	let ready = $state(false);
 	let canShare = $state(false);
 	let shareFailed = $state(false);
 	$effect(() => {
+		ready = true;
 		canShare = typeof navigator.share === 'function';
 	});
 	async function share() {
@@ -137,6 +139,7 @@
 			<CopyButton
 				value={() => window.location.origin + window.location.pathname}
 				label="Copy link"
+				disabled={!ready}
 				class="h-11"
 			/>
 			{#if canShare}
