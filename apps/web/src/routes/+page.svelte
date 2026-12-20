@@ -3,6 +3,7 @@
 	import { Button } from '@benchcutlogic/ui/button';
 	import { CopyButton } from '@benchcutlogic/ui/copy-button';
 	import { Input } from '@benchcutlogic/ui/input';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import ScanResult from '$lib/components/ScanResult.svelte';
 	import SocialHead from '$lib/components/SocialHead.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
@@ -70,9 +71,29 @@
 		>
 			Audit any site for Anthropic bots and Claude-first docs.
 		</h1>
-		<p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-			Check crawler rules, live responses, and how setup guides present AI tools.
-		</p>
+		<div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-sm">
+			<p class="max-w-2xl leading-relaxed text-muted-foreground">
+				Check crawler rules, live responses, and how setup guides present AI tools.
+			</p>
+			<nav aria-label="Project" class="-my-2 flex items-center gap-5 font-medium">
+				<a
+					href="https://github.com/jpoehnelt/isitsafeguarded"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="inline-flex min-h-11 items-center gap-1.5 underline decoration-border underline-offset-4 hover:decoration-foreground"
+				>
+					GitHub <ExternalLink class="size-3" aria-hidden="true" />
+				</a>
+				<a
+					href="https://github.com/jpoehnelt/isitsafeguarded/blob/main/skills/isitsafeguarded/SKILL.md"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="inline-flex min-h-11 items-center gap-1.5 underline decoration-border underline-offset-4 hover:decoration-foreground"
+				>
+					Agent skill <ExternalLink class="size-3" aria-hidden="true" />
+				</a>
+			</nav>
+		</div>
 	{/if}
 
 	<form
