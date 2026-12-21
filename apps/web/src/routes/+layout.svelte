@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import type { Snippet } from 'svelte';
+	import { page } from '$app/state';
 	import { SkipLink } from '@benchcutlogic/ui/skip-link';
 	import { ThemeToggle, mode } from '@benchcutlogic/ui/theme';
 
@@ -40,6 +41,13 @@
 					API
 				</a>
 				<a
+					href="/reports/ai-100"
+					aria-current={page.url.pathname === '/reports/ai-100' ? 'page' : undefined}
+					class="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-4 aria-[current=page]:text-foreground"
+				>
+					AI 100
+				</a>
+				<a
 					href="/robots.txt"
 					class="hidden text-xs font-medium text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-4 sm:inline-flex"
 				>
@@ -50,7 +58,10 @@
 		</div>
 	</header>
 
-	<main id="main-content" class="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-5 sm:px-6 sm:pt-10">
+	<main
+		id="main-content"
+		class="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pb-16 pt-5 sm:px-6 sm:pt-10"
+	>
 		{@render children()}
 	</main>
 
@@ -58,6 +69,7 @@
 		<div
 			class="flex flex-wrap items-center justify-end gap-4 border-t border-border py-5 font-mono text-xs text-muted-foreground"
 		>
+			<a href="/reports/ai-100" class="hover:text-foreground hover:underline">AI 100</a>
 			<a href="/robots.txt" class="hover:text-foreground hover:underline">robots.txt</a>
 			<a href="/healthz" class="hover:text-foreground hover:underline">healthz</a>
 		</div>

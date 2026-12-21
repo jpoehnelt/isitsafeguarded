@@ -62,6 +62,23 @@ describe('hooks.server', () => {
 		expect(allowed.status).toBe(200);
 	});
 
+	it('allows GET on the AI 100 report and rejects other methods', async () => {
+		const ok = await handle({
+			event: makeEvent('https://scanner.example/reports/ai-100', 'GET') as never,
+			resolve: async () => new Response('ok', { status: 200 })
+		});
+		expect(ok.status).toBe(200);
+		expect(ok.headers.get('x-robots-tag')).toContain('ClaudeBot');
+
+		const denied = await handle({
+			event: makeEvent('https://scanner.example/reports/ai-100', 'POST') as never,
+			resolve: async () => new Response('should not run')
+		});
+		expect(denied.status).toBe(405);
+		expect(denied.headers.get('allow')).toContain('GET');
+		expect(denied.headers.get('allow')).not.toContain('POST');
+	});
+
 	it('rejects DELETE on / with 405 listing GET and POST', async () => {
 		const res = await handle({
 			event: makeEvent('https://scanner.example/', 'DELETE') as never,
