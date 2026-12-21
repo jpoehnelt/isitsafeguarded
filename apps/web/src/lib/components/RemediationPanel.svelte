@@ -30,12 +30,15 @@
 
 		{#key tabKey}
 			<Tabs value={items[0]?.id ?? ''} class="mt-2 gap-0">
-				<div class="overflow-x-auto overflow-y-hidden border-b border-border">
-					<TabsList variant="line" class="h-10 gap-3 p-0">
+				<div class="border-b border-border">
+					<TabsList
+						variant="line"
+						class="h-10 gap-3 p-0 max-sm:grid max-sm:h-auto! max-sm:w-full max-sm:grid-cols-2 max-sm:gap-1"
+					>
 						{#each items as item (item.id)}
 							<TabsTrigger
 								value={item.id}
-								class="rounded-none px-1 font-mono text-xs after:bottom-0 after:bg-foreground"
+								class="rounded-none px-1 font-mono text-xs after:bottom-0 after:bg-foreground max-sm:min-h-10 max-sm:whitespace-normal"
 							>
 								{tabLabel(item)}
 							</TabsTrigger>
@@ -71,7 +74,7 @@
 							role="region"
 							tabindex="0"
 							aria-label={item.title}
-							class="overflow-x-auto border border-code-border bg-code-bg p-4 font-mono text-xs leading-relaxed text-code-fg"
+							class="overflow-x-auto border border-code-border bg-code-bg p-4 font-mono text-xs leading-relaxed text-code-fg whitespace-pre-wrap wrap-anywhere"
 						><code>{item.snippet}</code></pre>
 					</TabsContent>
 				{/each}

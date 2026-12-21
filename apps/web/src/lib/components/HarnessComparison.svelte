@@ -40,7 +40,7 @@
 		</span>
 	</div>
 
-	<dl class="grid grid-cols-1 gap-x-6 gap-y-4 border-b border-border py-4 sm:grid-cols-2 lg:grid-cols-4">
+	<dl class="grid grid-cols-1 gap-x-6 gap-y-4 border-b border-border py-4 wrap-anywhere sm:grid-cols-2 xl:grid-cols-4">
 		<div>
 			<dt class="text-xs font-medium text-muted-foreground">First mention</dt>
 			<dd class="mt-1 wrap-anywhere text-sm font-semibold text-foreground">
