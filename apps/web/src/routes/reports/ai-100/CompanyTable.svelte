@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
@@ -18,13 +19,13 @@
 	} from '$lib/reports/ai-100.js';
 	let { companies, now }: { companies: readonly Ai100Company[]; now: number } = $props();
 	const columns = [
-		{ key: 'company', label: 'Company' },
-		{ key: 'category', label: 'Category' },
-		{ key: 'status', label: 'Setup order' },
-		{ key: 'score', label: 'Score', max: 50 },
-		{ key: 'priority', label: 'Priority', max: 25 },
-		{ key: 'standards', label: 'Standards', max: 15 },
-		{ key: 'ctaScore', label: 'Actions', max: 10 }
+		{ key: 'company', label: 'Company', width: '19%' },
+		{ key: 'category', label: 'Category', width: '16%' },
+		{ key: 'status', label: 'Setup order', width: '12%' },
+		{ key: 'score', label: 'Score', max: 50, width: '10%' },
+		{ key: 'priority', label: 'Priority', max: 25, width: '11%' },
+		{ key: 'standards', label: 'Standards', max: 15, width: '12%' },
+		{ key: 'ctaScore', label: 'Actions', max: 10, width: '11%' }
 	] as const;
 	let sortKey = $state<SortKey>('score');
 	let direction = $state<SortDir>('desc');
@@ -42,6 +43,18 @@
 	}
 	function list(values: string) {
 		return values.replaceAll(';', ', ') || 'None detected';
+	}
+
+	async function toggleEvidence(domain: string, button: HTMLButtonElement) {
+		expanded = expanded === domain ? '' : domain;
+		if (!expanded) return;
+		await tick();
+		const group = button.closest('tbody');
+		if (group) {
+			group.scrollIntoView({
+				block: group.offsetHeight > window.innerHeight ? 'start' : 'nearest'
+			});
+		}
 	}
 </script>
 
@@ -68,7 +81,7 @@
 			{#if direction === 'asc'}<ArrowUp size={16} />Asc{:else}<ArrowDown size={16} />Desc{/if}
 		</button>
 	</div>
-	<table class="mt-4 w-full border-t-2 border-foreground text-left text-sm">
+	<table class="mt-4 w-full border-t-2 border-foreground text-left text-sm lg:table-fixed">
 		<caption class="sr-only"
 			>Company scores out of 50. Select a company name to see the scanned evidence.</caption
 		>
@@ -77,6 +90,7 @@
 				{#each columns as col (col.key)}
 					<th
 						scope="col"
+						style:width={col.width}
 						aria-sort={sortKey === col.key
 							? direction === 'asc'
 								? 'ascending'
@@ -104,8 +118,8 @@
 				<th scope="col" class="text-right">Scan</th>
 			</tr>
 		</thead>
-		<tbody>
-			{#each visible as { row, scan } (row.domain)}
+		{#each visible as { row, scan } (row.domain)}
+			<tbody>
 				<tr
 					id={companyAnchor(row.domain)}
 					class={[
@@ -117,7 +131,7 @@
 						<button
 							class="flex items-center gap-1.5 text-left max-lg:min-h-8 font-semibold hover:underline"
 							aria-expanded={expanded === row.domain}
-							onclick={() => (expanded = expanded === row.domain ? '' : row.domain)}
+							onclick={(event) => toggleEvidence(row.domain, event.currentTarget)}
 						>
 							<ChevronDown
 								size={15}
@@ -164,7 +178,9 @@
 				{#if expanded === row.domain}
 					<tr class="bg-muted">
 						<td colspan="8" class="p-4">
-							<div class="grid gap-4 text-sm wrap-anywhere md:grid-cols-2 lg:grid-cols-3">
+							<div
+								class="grid grid-cols-1 gap-4 text-sm wrap-anywhere md:grid-cols-2 lg:grid-cols-3"
+							>
 								<div>
 									<h3 class="mb-1 font-semibold">Priority source</h3>
 									{#if siteHost(row.url).replace(/^www\./, '') !== row.domain}<p
@@ -208,8 +224,8 @@
 						</td>
 					</tr>
 				{/if}
-			{/each}
-		</tbody>
+			</tbody>
+		{/each}
 	</table>
 {/if}
 
@@ -234,9 +250,32 @@
 		color: var(--muted-foreground);
 	}
 	.company {
-		scroll-margin-top: 3rem;
+		overflow-wrap: anywhere;
+	}
+	.name button {
+		max-width: 100%;
+	}
+	.name a {
+		max-width: calc(100% - 1.25rem);
 	}
 	@media (min-width: 64rem) {
+		tbody,
+		.company {
+			scroll-margin-top: 3rem;
+		}
+		thead th:first-child,
+		.name {
+			padding-left: 1rem;
+		}
+		thead th:last-child,
+		.scan {
+			padding-right: 1rem;
+		}
+		.name,
+		.category,
+		.ordering {
+			padding-right: 0.5rem;
+		}
 		.company > * {
 			padding-block: 0.75rem;
 		}
@@ -258,7 +297,7 @@
 			grid-template-columns: repeat(3, minmax(0, 1fr));
 			grid-template-areas: 'name name score' 'category category score' 'ordering ordering scan' 'a b c';
 			align-items: center;
-			padding: 1rem 0;
+			padding: 1rem 0.75rem;
 		}
 		.name {
 			grid-area: name;

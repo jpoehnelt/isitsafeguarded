@@ -170,11 +170,12 @@
 				>
 			{/if}
 		</div>
-		<div class="grid gap-2 sm:grid-cols-[1.3fr_1fr_1fr]">
+		<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr]">
 			<input
+				class="sm:col-span-2 lg:col-span-1"
 				type="search"
 				aria-label="Search companies, domains or tools"
-				placeholder="Search companies, domains or tools"
+				placeholder="Company, domain or tool"
 				bind:value={search}
 			/>
 			<select aria-label="Category" bind:value={category}>
