@@ -15,7 +15,8 @@ const edgeHandle = createEdgeSecurityHandle({
 		{ pattern: '/social.png', methods: ['GET', 'HEAD'] },
 		{ pattern: '/healthz', methods: ['GET'] },
 		{ pattern: '/robots.txt', methods: ['GET'] },
-		{ pattern: '/reports/ai-100', methods: ['GET'] }
+		{ pattern: '/reports/ai-100', methods: ['GET', 'HEAD'] },
+		{ pattern: '/reports/ai-100/social.png', methods: ['GET', 'HEAD'] }
 	],
 	// /api/scan is intentionally callable from scripts without a browser Origin header.
 	csrfExemptPaths: ['/api/scan']

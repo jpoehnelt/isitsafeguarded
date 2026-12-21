@@ -10,6 +10,7 @@ import {
 	hostNote,
 	methodologyNote,
 	priorityStats,
+	savedScanLink,
 	scoreDistribution,
 	sortCompanies,
 	summarizeAi100
@@ -26,6 +27,7 @@ describe('AI 100 harness report', () => {
 			meanLabel: '38.2',
 			medianLabel: '38',
 			claudeFirstOrOnly: 47,
+			claudeOnly: 9,
 			ctaSites: 14,
 			ctaButtons: 66,
 			claudeFileSites: 24,
@@ -34,7 +36,7 @@ describe('AI 100 harness report', () => {
 		});
 		expect(summarizeAi100(ai100Companies)).toEqual(ai100Summary);
 		expect(methodologyNote(ai100Companies)).toBe(
-			'Bot blocking and Anthropic are excluded from this report. Scanned 21 December 2026 UTC. Saved /report links expire after 30 days.'
+			'The sample excludes Anthropic. Scores exclude bot blocking. Scanned 21 December 2026 UTC. Saved scans expire after 30 days.'
 		);
 		expect(ai100Description(ai100Summary)).toContain('38.2/50');
 		expect(ai100Companies.some((row) => /anthropic/i.test(`${row.company} ${row.domain}`))).toBe(
@@ -132,11 +134,14 @@ describe('AI 100 harness report', () => {
 		expect(bins.reduce((total, row) => total + row.count, 0)).toBe(100);
 		expect(bins[0]).toEqual({ score: 50, count: 39 });
 		expect(bins.at(-1)).toEqual({ score: 15, count: 5 });
-		expect(priorityStats(ai100Companies)).toEqual([
-			{ score: 25, count: 41, label: 'No Claude setup or no ordering found' },
-			{ score: 20, count: 12, label: 'Another harness first' },
-			{ score: 9, count: 38, label: 'Claude first' },
-			{ score: 0, count: 9, label: 'Claude only' }
+		expect(
+			priorityStats(ai100Companies).map(({ status, count, score }) => [status, count, score])
+		).toEqual([
+			['claude-only', 9, 0],
+			['claude-first', 38, 9],
+			['open-first', 12, 20],
+			['open-only', 17, 25],
+			['no-agent-docs', 24, 25]
 		]);
 	});
 
@@ -172,5 +177,43 @@ describe('AI 100 harness report', () => {
 		expect(hostNote(ai100Companies.find((row) => row.domain === 'wandb.ai')!)).toBe(
 			'docs on docs.coreweave.com'
 		);
+	});
+});
+
+describe('AI 100 evidence and navigation', () => {
+	const query = { search: '', category: 'all', signal: 'all' as const, lowestScore: 15 };
+	it('separates missing evidence from sites listing alternatives', () => {
+		const undetected = filterCompanies(ai100Companies, { ...query, signal: 'no-agent-docs' });
+		expect(undetected).toHaveLength(24);
+		expect(undetected.every((r) => r.score === 50 && !r.priorityPageUrl)).toBe(true);
+		expect(filterCompanies(ai100Companies, { ...query, signal: 'open-only' })).toHaveLength(17);
+		expect(filterCompanies(ai100Companies, { ...query, signal: 'claude' })).toHaveLength(47);
+	});
+
+	it('matches partial domains, pasted site URLs and tools from the saved scans', () => {
+		const names = (search: string) =>
+			filterCompanies(ai100Companies, { ...query, search }).map((r) => r.company);
+		expect(names('  runwaym ')).toEqual(['Runway']);
+		expect(names('https://www.runwayml.com/')).toEqual(['Runway']);
+		expect(names('x.ai')).toEqual(['xAI']);
+		expect(names('Cursor')).toContain('CoreWeave');
+		expect(names('isitsafeguarded.com')).toEqual([]);
+	});
+
+	it('links the ordering to a scanned source and replaces expired reports with a scan link', () => {
+		const withSource = ai100Companies.filter((r) => r.priorityPageUrl);
+		expect(withSource).toHaveLength(76);
+		for (const row of ai100Companies) {
+			expect(row.pageCount).toBeGreaterThan(0);
+			expect(Date.parse(row.expiresAt)).toBeGreaterThan(Date.parse(row.scannedAt));
+			expect(savedScanLink(row, Date.parse(row.expiresAt) - 1).href).toBe(row.reportUrl);
+			const expired = savedScanLink(row, Date.parse(row.expiresAt));
+			expect(expired.label).toBe('Scan again');
+			expect(new URL(expired.href, 'https://isitsafeguarded.com').searchParams.get('url')).toBe(
+				'https://' + row.domain + '/'
+			);
+			if (row.priorityPageUrl) expect(new URL(row.priorityPageUrl).protocol).toBe('https:');
+			if (row.bonus) expect(row.openHarnesses || row.otherHarnesses).toBeTruthy();
+		}
 	});
 });

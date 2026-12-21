@@ -22,12 +22,12 @@
 		<div class="flex h-14 items-center justify-between gap-2 border-b-2 border-foreground">
 			<a
 				href="/"
-				class="truncate font-mono text-sm font-semibold tracking-tight text-foreground hover:underline hover:underline-offset-4"
+				class="truncate font-mono text-sm max-[360px]:text-xs font-semibold tracking-tight text-foreground hover:underline hover:underline-offset-4"
 			>
 				isitsafeguarded.com
 			</a>
 
-			<nav aria-label="Primary" class="flex shrink-0 items-center gap-3 sm:gap-5">
+			<nav aria-label="Primary" class="flex shrink-0 items-center gap-3 max-[360px]:gap-2 sm:gap-5">
 				<a
 					href="/#rubric"
 					class="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-4"
