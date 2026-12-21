@@ -41,6 +41,8 @@ Runs a live scan on a cache miss, or returns the cached report on a hit unless `
 
 - `200 OK`: returns a JSON `ScanReport`. Headers: `X-Scan-Cache: HIT` or `MISS`, `X-Scan-Cached-At` (ISO-8601 timestamp), `Cache-Control: no-store`.
 
+The report lists unique pages under `harnessAudit.pages`. A page can include `githubPageSource` for a known URL-to-file match and `githubSources`, an array of up to five GitHub documentation or page source links found on that page. The scanner does not fetch those links or check licenses. The page budget includes `llms.txt`. Check `warnings` for skipped pages or inconclusive probes before interpreting the scores.
+
 ## Error responses
 
 Error responses return `{"code":"<string>","message":"<string>"}` with `Cache-Control: no-store`.

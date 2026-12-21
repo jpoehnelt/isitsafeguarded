@@ -286,3 +286,60 @@ describe('installation priority', () => {
 		expect(aggregateHarnessAudit([home, index, setup]).status).toBe('open-first');
 	});
 });
+
+describe('GitHub documentation links', () => {
+	it('keeps clean source links and ignores repo badges, unrelated files and lookalikes', () => {
+		const page = auditPageHarnesses({
+			url: 'https://site.example/docs',
+			source: 'docs',
+			contentType: 'html',
+			content: `
+ <a href="https://github.com/org/site/edit/main/docs/mcp.mdx?token=no#L2">Edit this page</a>
+ <a href="https://github.com/org/site/blob/main/docs/mcp.mdx">Source</a>
+ <a href="https://github.com/org/repo">Star us</a>
+ <a href="https://github.com/org/repo/blob/main/README.md">SDK</a>
+ <a href="https://github.com:8888/org/site/edit/main/docs/a.md">Edit page</a>
+ <a href="https://github.com.evil.example/org/site/edit/main/docs/a.md">Edit page</a>
+ <a href="https://user@github.com/org/site/edit/main/docs/a.md">Edit page</a>
+ <a href="https://github.com/org/site/issues/new">Edit this page</a>`
+		});
+		expect(page.githubSources).toEqual(['https://github.com/org/site/blob/main/docs/mcp.mdx']);
+	});
+	it('recognizes labeled Markdown source links and GitHub Pages repositories', () => {
+		const page = auditPageHarnesses({
+			url: 'https://site.example/llms.txt',
+			source: 'llms-txt',
+			contentType: 'markdown',
+			content:
+				'[Edit this page](https://github.com/org/web/blob/dev/src/pages/index.tsx)\n[Docs](https://github.com/org/project-docs)\n[Website](https://github.com/org/org.github.io)'
+		});
+		expect(page.githubSources).toEqual([
+			'https://github.com/org/web/blob/dev/src/pages/index.tsx',
+			'https://github.com/org/project-docs',
+			'https://github.com/org/org.github.io'
+		]);
+	});
+});
+
+it('separates known GitHub page sources from links to other documentation', () => {
+	const audit = (url: string) =>
+		auditPageHarnesses({
+			url,
+			source: 'docs',
+			contentType: 'markdown',
+			content: '[Other docs](https://github.com/org/docs)'
+		});
+	expect(audit('https://supabase.com/docs/guides/ai-tools/ai-skills.md')).toMatchObject({
+		githubPageSource:
+			'https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/ai-tools/ai-skills.mdx',
+		githubSources: ['https://github.com/org/docs']
+	});
+	expect(
+		audit('https://other.example/docs/guides/ai-tools/ai-skills.md').githubPageSource
+	).toBeUndefined();
+	expect(audit('https://aider.chat/').githubPageSource).toBe(
+		'https://github.com/Aider-AI/aider/blob/main/aider/website/index.html'
+	);
+	expect(audit('https://aider.chat/docs').githubPageSource).toBeUndefined();
+	expect(audit('https://docs.ollama.com/quickstart/other').githubPageSource).toBeUndefined();
+});

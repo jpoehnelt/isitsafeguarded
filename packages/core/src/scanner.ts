@@ -28,12 +28,14 @@ import {
 } from './errors.js';
 import { aggregateHarnessAudit, auditPageHarnesses } from './harness-audit.js';
 import { analyzeHeadersMeta } from './headers-meta.js';
-import { discoverCandidateUrls } from './link-discovery.js';
+import { discoverCandidateUrls, normalizeUrlForDedup } from './link-discovery.js';
 import { analyzeRobotsTxt, isHtmlSoft404 } from './robots.js';
 import { computeScoreAndRemediations } from './scoring.js';
 import type { BotProbeResult, PageHarnessAudit, ScanOptions, ScanReport } from './types.js';
 
 const DEFAULT_NODE_TRANSPORT = createPinnedNodeFetch();
+const RETRY_DELAY_MS = 150;
+const REPORT_RESERVE_MS = 100;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 const BLOCKED_PROBE_STATUSES = new Set([401, 403, 406, 410, 429, 451]);
@@ -122,15 +124,17 @@ function mapSsrfError(url: string, error: unknown): SafeguardScanError {
 	return new SafeguardRequestError({ url, cause: error });
 }
 
+interface FetchConfig {
+	readonly perRequestTimeoutMs: number;
+	readonly allowHttp: boolean;
+	readonly transport: ScanOptions['transport'];
+	readonly dnsResolve: ScanOptions['dnsResolve'];
+	readonly deadline: number;
+}
 function fetchSafe(
 	url: string,
 	userAgent: string,
-	options: {
-		readonly perRequestTimeoutMs: number;
-		readonly allowHttp: boolean;
-		readonly transport: ScanOptions['transport'];
-		readonly dnsResolve: ScanOptions['dnsResolve'];
-	},
+	options: FetchConfig,
 	maxResponseBytes?: number
 ): Effect.Effect<CappedResponse, SafeguardScanError> {
 	const maxBytes = maxResponseBytes ?? MAX_RESPONSE_BYTES;
@@ -148,19 +152,50 @@ function fetchSafe(
 	}).pipe(Effect.mapError((error) => mapSsrfError(url, error)));
 }
 
+// Retry a transient outage only when there is still time for another request.
+// A challenge, denial or rate limit is a result, never a reason to retry.
+function fetchPage(url: string, config: FetchConfig) {
+	const request = fetchSafe(url, DEFAULT_SCANNER_UA, config);
+	return Effect.gen(function* () {
+		const first = yield* Effect.result(request);
+		if (first._tag === 'Success') {
+			const response = first.success;
+			if (
+				![502, 503, 504].includes(response.status) ||
+				isChallengeResponse(response, response.text())
+			)
+				return response;
+		} else if (first.failure._tag !== 'SafeguardScanTimeoutError')
+			return yield* Effect.fail(first.failure);
+		const remaining = config.deadline - (yield* Clock.currentTimeMillis);
+		if (remaining <= config.perRequestTimeoutMs + RETRY_DELAY_MS + REPORT_RESERVE_MS) {
+			if (first._tag === 'Failure') return yield* Effect.fail(first.failure);
+			return first.success;
+		}
+		yield* Effect.sleep(Duration.millis(RETRY_DELAY_MS));
+		return yield* request;
+	});
+}
+
 function fetchOptional(
 	url: string,
-	userAgent: string,
-	fetchConfig: {
-		readonly perRequestTimeoutMs: number;
-		readonly allowHttp: boolean;
-		readonly transport: ScanOptions['transport'];
-		readonly dnsResolve: ScanOptions['dnsResolve'];
-	},
+	fetchConfig: FetchConfig,
 	warnings: Array<string>,
 	label: string
 ): Effect.Effect<CappedResponse | null> {
-	return fetchSafe(url, userAgent, fetchConfig).pipe(
+	return Effect.gen(function* () {
+		const budget = fetchConfig.deadline - (yield* Clock.currentTimeMillis) - REPORT_RESERVE_MS;
+		if (budget <= 0) {
+			warnings.push(label + ' was skipped because the scan ran out of time.');
+			return null;
+		}
+		return yield* fetchPage(url, fetchConfig).pipe(
+			Effect.timeoutOrElse({
+				duration: Duration.millis(budget),
+				orElse: () => Effect.fail(new SafeguardScanTimeoutError({ url, timeoutMs: budget }))
+			})
+		);
+	}).pipe(
 		Effect.catch((error) => {
 			// Expected degradation: secondary endpoints (robots.txt, ai.txt, tdmrep.json, llms.txt, crawled links) are best-effort.
 			warnings.push(`${label} could not be fetched: ${error.message}`);
@@ -257,6 +292,7 @@ export const scanWebsite = Effect.fn('isitsafeguarded.scanWebsite')(function* (
 	const allowHttp = options.allowHttp ?? targetUrl.protocol === 'http:';
 
 	const fetchConfig = {
+		deadline: startMs + totalTimeoutMs,
 		perRequestTimeoutMs,
 		allowHttp,
 		transport: options.transport,
@@ -266,34 +302,38 @@ export const scanWebsite = Effect.fn('isitsafeguarded.scanWebsite')(function* (
 	const warnings: Array<string> = [];
 
 	const runScan = Effect.gen(function* () {
-		const homepage = yield* fetchSafe(targetUrl.toString(), DEFAULT_SCANNER_UA, fetchConfig);
+		const homepage = yield* fetchPage(targetUrl.toString(), fetchConfig);
 		const finalUrl = new URL(homepage.url);
 		const origin = finalUrl.origin;
 		const homepageBody = homepage.text();
 		const homepageContentType = homepage.headers.get('content-type');
 		const baselineHealthy =
 			homepage.status >= 200 &&
-			homepage.status < 400 &&
+			homepage.status < 300 &&
 			!isChallengeResponse(homepage, homepageBody);
 
+		const indexUrl = origin + '/llms.txt';
+		const useIndex = includeCrawl && maxPages > 1 && normalizeUrlForDedup(finalUrl) !== indexUrl;
+		if (!baselineHealthy)
+			warnings.push(
+				'The initial page returned HTTP ' +
+					homepage.status +
+					(isChallengeResponse(homepage, homepageBody) ? ' with a challenge' : '') +
+					'. Its content was excluded.'
+			);
 		const [robotsRes, tdmRes, aiTxtRes, llmsRes] = yield* Effect.all(
 			[
-				fetchOptional(
-					`${origin}/robots.txt`,
-					DEFAULT_SCANNER_UA,
-					fetchConfig,
-					warnings,
-					'/robots.txt'
-				),
+				fetchOptional(`${origin}/robots.txt`, fetchConfig, warnings, '/robots.txt'),
 				fetchOptional(
 					`${origin}/.well-known/tdmrep.json`,
-					DEFAULT_SCANNER_UA,
 					fetchConfig,
 					warnings,
 					'/.well-known/tdmrep.json'
 				),
-				fetchOptional(`${origin}/ai.txt`, DEFAULT_SCANNER_UA, fetchConfig, warnings, '/ai.txt'),
-				fetchOptional(`${origin}/llms.txt`, DEFAULT_SCANNER_UA, fetchConfig, warnings, '/llms.txt')
+				fetchOptional(`${origin}/ai.txt`, fetchConfig, warnings, '/ai.txt'),
+				useIndex
+					? fetchOptional(indexUrl, fetchConfig, warnings, '/llms.txt')
+					: Effect.succeed(null)
 			],
 			{ concurrency: SCAN_CONCURRENCY }
 		);
@@ -309,13 +349,14 @@ export const scanWebsite = Effect.fn('isitsafeguarded.scanWebsite')(function* (
 			llmsRes !== null &&
 			llmsRes.status >= 200 &&
 			llmsRes.status < 300 &&
+			!isChallengeResponse(llmsRes, llmsRes.text()) &&
 			!isHtmlSoft404(llmsRes.headers.get('content-type'), llmsRes.text())
 				? llmsRes.text()
 				: null;
 
 		const headersMeta = analyzeHeadersMeta({
 			headers: homepage.headers,
-			html: homepageBody,
+			html: baselineHealthy ? homepageBody : '',
 			tdmRepFound: tdmRes !== null && tdmRes.status >= 200 && tdmRes.status < 300,
 			tdmRepContentType: tdmRes?.headers.get('content-type') ?? null,
 			tdmRepBody: tdmRes?.text() ?? null,
@@ -370,11 +411,18 @@ export const scanWebsite = Effect.fn('isitsafeguarded.scanWebsite')(function* (
 		}
 
 		const auditedPages: Array<PageHarnessAudit> = [];
-		const crawledUrls: Array<string> = [finalUrl.toString()];
+
+		const seen = new Set<string>();
+		function addPage(page: PageHarnessAudit) {
+			const key = normalizeUrlForDedup(new URL(page.url));
+			if (seen.has(key)) return;
+			seen.add(key);
+			auditedPages.push(page);
+		}
 
 		const homeType = detectPageContentType(homepageContentType, finalUrl.toString());
-		if (homeType !== null) {
-			auditedPages.push(
+		if (baselineHealthy && homeType !== null && homepageBody.trim()) {
+			addPage(
 				auditPageHarnesses({
 					url: finalUrl.toString(),
 					content: homepageBody,
@@ -384,10 +432,23 @@ export const scanWebsite = Effect.fn('isitsafeguarded.scanWebsite')(function* (
 			);
 		}
 
-		if (llmsBody !== null) {
-			const llmsUrl = `${origin}/llms.txt`;
-			crawledUrls.push(llmsUrl);
-			auditedPages.push(
+		let incomplete = auditedPages.length === 0;
+		if (incomplete && baselineHealthy)
+			warnings.push('The initial page was empty or had an unsupported content type.');
+		if (
+			useIndex &&
+			(!llmsRes ||
+				llmsRes.status >= 500 ||
+				[401, 403, 429].includes(llmsRes.status) ||
+				isChallengeResponse(llmsRes, llmsRes.text()))
+		) {
+			incomplete = true;
+			if (llmsRes)
+				warnings.push('/llms.txt was unavailable or challenged (HTTP ' + llmsRes.status + ').');
+		}
+		const llmsUrl = llmsRes?.url ?? indexUrl;
+		if (llmsBody?.trim()) {
+			addPage(
 				auditPageHarnesses({
 					url: llmsUrl,
 					content: llmsBody,
@@ -397,56 +458,80 @@ export const scanWebsite = Effect.fn('isitsafeguarded.scanWebsite')(function* (
 			);
 		}
 
-		if (includeCrawl && maxPages > 1) {
+		if (includeCrawl && maxPages > 1 && auditedPages.length < maxPages) {
 			const candidates = discoverCandidateUrls({
 				baseUrl: finalUrl,
-				html: homeType === 'html' ? homepageBody : '',
+				html: baselineHealthy && homeType === 'html' ? homepageBody : '',
 				llmsTxt: llmsBody,
-				maxPages,
+				llmsUrl: new URL(llmsUrl),
+				excludedUrls: [targetUrl.href, indexUrl, llmsUrl],
+				maxPages: maxPages - auditedPages.length + 1,
 				allowDocsSubdomain
 			});
-
 			const crawledPages = yield* Effect.forEach(
 				candidates,
 				(candidateUrl) =>
-					fetchOptional(candidateUrl, DEFAULT_SCANNER_UA, fetchConfig, warnings, candidateUrl).pipe(
-						Effect.map((response) => {
-							if (response === null || response.status < 200 || response.status >= 300) {
-								return null;
-							}
-							const detectedType = detectPageContentType(
-								response.headers.get('content-type'),
-								response.url
+					Effect.gen(function* () {
+						const response = yield* fetchOptional(
+							candidateUrl,
+							fetchConfig,
+							warnings,
+							candidateUrl
+						);
+						if (!response) return null;
+						const body = response.text();
+						const type = detectPageContentType(response.headers.get('content-type'), response.url);
+						const challenge = isChallengeResponse(response, body);
+						if (
+							response.status < 200 ||
+							response.status >= 300 ||
+							challenge ||
+							!type ||
+							!body.trim()
+						) {
+							warnings.push(
+								candidateUrl +
+									' was skipped (HTTP ' +
+									response.status +
+									(challenge ? ', challenge' : '') +
+									').'
 							);
-							if (detectedType === null) return null;
-							return {
-								url: response.url,
-								audit: auditPageHarnesses({
-									url: response.url,
-									content: response.text(),
-									contentType: detectedType,
-									source: 'docs'
-								})
-							};
-						})
-					),
+							return null;
+						}
+						return auditPageHarnesses({
+							url: response.url,
+							content: body,
+							contentType: type,
+							source: 'docs'
+						});
+					}),
 				{ concurrency: SCAN_CONCURRENCY }
 			);
-
-			for (const entry of crawledPages) {
-				if (entry === null) continue;
-				crawledUrls.push(entry.url);
-				auditedPages.push(entry.audit);
+			// Effect.forEach preserves input order even if a redirect finishes first.
+			for (const page of crawledPages) {
+				if (page) addPage(page);
+				else incomplete = true;
 			}
 		}
-
+		const unresolved = probes.filter((p) => p.status === 'error' || p.status === 'inconclusive');
+		if (unresolved.length)
+			warnings.push(
+				unresolved.length +
+					' of ' +
+					probes.length +
+					' live probes were inconclusive.' +
+					(baselineHealthy
+						? ''
+						: ' The baseline was unavailable, so the scanner skipped these requests.')
+			);
 		const harnessAudit = aggregateHarnessAudit(auditedPages);
 		const scoring = computeScoreAndRemediations({
 			robots,
 			probes,
 			headersMeta,
 			harnessAudit,
-			probesRequested: includeProbes
+			probesRequested: includeProbes,
+			incomplete
 		});
 
 		const endMs = yield* Clock.currentTimeMillis;
@@ -467,7 +552,7 @@ export const scanWebsite = Effect.fn('isitsafeguarded.scanWebsite')(function* (
 			probes,
 			headersMeta,
 			harnessAudit,
-			crawledUrls: [...new Set(crawledUrls)],
+			crawledUrls: auditedPages.map((page) => page.url),
 			remediations: scoring.remediations,
 			warnings
 		};

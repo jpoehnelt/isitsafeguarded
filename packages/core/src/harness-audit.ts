@@ -1,3 +1,5 @@
+import { githubSourceLink, knownPageSource } from './github-source.js';
+import { extractMarkdownLinks } from './link-discovery.js';
 import * as cheerio from 'cheerio';
 import {
 	CLAUDE_PATTERNS,
@@ -253,6 +255,13 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 	let mentionsClaude = false;
 	let tabGroups: ReadonlyArray<TabGroupFinding> = [];
 	const $ = input.contentType === 'html' ? cheerio.load(input.content) : undefined;
+	const githubPageSource = knownPageSource(input.url);
+	const githubSources = new Set<string>();
+	function recordSource(href: string, label: string) {
+		if (githubSources.size >= 5) return;
+		const link = githubSourceLink(href, label);
+		if (link && link.toLowerCase() !== githubPageSource?.toLowerCase()) githubSources.add(link);
+	}
 	const { first: install, claudeCtas } = extractInstallActions(input, $);
 
 	if ($) {
@@ -262,7 +271,14 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		const hrefs: Array<string> = [];
 		$('a[href]').each((_, el) => {
 			const href = $(el).attr('href');
-			if (href) hrefs.push(href);
+			if (href) {
+				hrefs.push(href);
+				if (/^https:\/\/github\.com\//i.test(href))
+					recordSource(
+						href,
+						[$(el).text(), $(el).attr('aria-label'), $(el).attr('title')].join(' ')
+					);
+			}
 		});
 
 		$('script, style, noscript, svg').remove();
@@ -278,6 +294,7 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		const bodyText = normalizeWhitespace($('body').text() || $.root().text());
 		text = hrefs.length > 0 ? `${bodyText} ${hrefs.join(' ')}` : bodyText;
 	} else {
+		for (const link of extractMarkdownLinks(input.content)) recordSource(link.href, link.text);
 		const headingMatch = /^#\s+(.+)$/m.exec(input.content);
 		title = headingMatch?.[1]?.trim() ?? '';
 		text = normalizeWhitespace(input.content);
@@ -338,6 +355,8 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		url: input.url,
 		title,
 		source: input.source,
+		...(githubPageSource ? { githubPageSource } : {}),
+		...(githubSources.size ? { githubSources: [...githubSources] } : {}),
 		hasAgentOrMcpContext,
 		mentionsClaude: mentionsClaude || /claude/i.test(text),
 		claudeSignals: claudeMatch.labels,
