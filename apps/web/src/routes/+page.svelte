@@ -78,7 +78,7 @@
 			</p>
 			<nav
 				aria-label="Project"
-				class="-my-2 flex flex-wrap items-center gap-x-5 gap-y-1 font-medium"
+				class="-my-2 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 font-medium"
 			>
 				<a
 					href="https://github.com/jpoehnelt/isitsafeguarded"
@@ -96,19 +96,15 @@
 				>
 					Agent skill <ExternalLink class="size-3" aria-hidden="true" />
 				</a>
-				<div class="flex min-w-0 items-center rounded-sm border border-border bg-muted pl-2.5">
-					<code class="min-w-0 border-0 p-0 font-mono text-[11px] break-words sm:text-xs"
-						>{skillCommand}</code
-					>
-					<CopyButton
-						value={skillCommand}
-						label="Copy agent skill install command"
-						title="Copy agent skill install command"
-						size="icon"
-						variant="ghost"
-						class="size-11 rounded-sm"
-					/>
-				</div>
+				<CopyButton
+					value={skillCommand}
+					label={skillCommand}
+					aria-label={`Copy agent skill install command: ${skillCommand}`}
+					title="Copy agent skill install command"
+					variant="ghost"
+					style={`--command-width: ${skillCommand.length}ch`}
+					class="h-auto min-h-11 max-w-full cursor-pointer flex-row-reverse gap-3 rounded-sm border-border bg-muted py-1 text-left font-mono text-[11px] whitespace-normal hover:border-foreground sm:text-xs [&>span]:w-(--command-width) [&>span]:min-w-0 [&>span]:break-words"
+				/>
 			</nav>
 		</div>
 	{/if}
