@@ -1,3 +1,4 @@
+import type { Ai100Summary } from '../reports/ai-100.js';
 import { previewFindings } from '../social-copy.js';
 import { decode, encode } from 'fast-png';
 import type { ScanReport } from '@isitsafeguarded/core';
@@ -14,7 +15,7 @@ palette[3] = [248, 113, 113];
 palette[4] = [39, 39, 44];
 
 let font: ReturnType<typeof decode> | undefined;
-export function socialImage(report?: ScanReport) {
+export function socialImage(report?: ScanReport | Ai100Summary) {
 	const atlas = (font ??= decode(Uint8Array.from(atob(__SOCIAL_FONT__), (c) => c.charCodeAt(0))));
 	const data = new Uint8Array(width * height);
 	function rectangle(x: number, y: number, w: number, h: number, color: number) {
@@ -51,10 +52,24 @@ export function socialImage(report?: ScanReport) {
 			data[(36 + Math.floor(i / icon.width)) * width + 64 + (i % icon.width)] = 1;
 	}
 	text('isitsafeguarded.com', 108, 35, 32);
-	text('WEBSITE SCAN', 894, 35, 32, 190);
+	const isSurvey = report && 'sites' in report;
+	if (isSurvey) text('AI 100', 1022, 35, 32, 190);
+	else text('WEBSITE SCAN', 894, 35, 32, 190);
 	rectangle(64, 88, 1072, 2, 4);
 	// X overlays the title at the bottom. Keep the last 135px free of content.
-	if (report) {
+	if (isSurvey) {
+		text('Which AI sites put Claude first?', 64, 116, 53);
+		text(String(report.claudeFirstOrOnly), 58, 175, 156);
+		text('of ' + report.sites + ' sites', 275, 237, 64, 200);
+		rectangle(64, 360, 1072, 2, 4);
+		text(
+			String(report.claudeFirstOrOnly - report.claudeOnly) + ' listed Claude first.',
+			64,
+			387,
+			46
+		);
+		text(String(report.claudeOnly) + ' showed no open alternative to Claude.', 64, 442, 44);
+	} else if (report) {
 		const host = new URL(report.finalUrl).hostname;
 		text(
 			host.length > 49 ? host.slice(0, 22) + '...' + host.slice(-24) : host,
