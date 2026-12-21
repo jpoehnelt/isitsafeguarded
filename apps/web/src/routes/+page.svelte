@@ -54,6 +54,7 @@
 		}
 	] as const;
 
+	const skillCommand = 'npx skills add jpoehnelt/isitsafeguarded';
 	const curlExample = `curl -sS -X POST \\
   https://isitsafeguarded.com/api/scan \\
   -H "content-type: application/json" \\
@@ -75,7 +76,10 @@
 			<p class="max-w-2xl leading-relaxed text-muted-foreground">
 				Check crawler rules, live responses, and how setup guides present AI tools.
 			</p>
-			<nav aria-label="Project" class="-my-2 flex items-center gap-5 font-medium">
+			<nav
+				aria-label="Project"
+				class="-my-2 flex flex-wrap items-center gap-x-5 gap-y-1 font-medium"
+			>
 				<a
 					href="https://github.com/jpoehnelt/isitsafeguarded"
 					target="_blank"
@@ -92,6 +96,19 @@
 				>
 					Agent skill <ExternalLink class="size-3" aria-hidden="true" />
 				</a>
+				<div class="flex min-w-0 items-center rounded-sm border border-border bg-muted pl-2.5">
+					<code class="min-w-0 border-0 p-0 font-mono text-[11px] break-words sm:text-xs"
+						>{skillCommand}</code
+					>
+					<CopyButton
+						value={skillCommand}
+						label="Copy agent skill install command"
+						title="Copy agent skill install command"
+						size="icon"
+						variant="ghost"
+						class="size-11 rounded-sm"
+					/>
+				</div>
 			</nav>
 		</div>
 	{/if}
