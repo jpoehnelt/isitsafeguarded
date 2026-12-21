@@ -146,7 +146,14 @@ Content-Signal: ai-train=no
 			robots,
 			probes: [],
 			headersMeta,
-			harnessAudit: aggregateHarnessAudit([]),
+			harnessAudit: aggregateHarnessAudit([
+				auditPageHarnesses({
+					url: 'https://safe.example/',
+					source: 'homepage',
+					content: 'Welcome',
+					contentType: 'text'
+				})
+			]),
 			probesRequested: false
 		});
 

@@ -96,6 +96,12 @@
 		</div>
 	{/if}
 
+	{#if report.harnessAudit.pages.some((page) => page.githubPageSource || page.githubSources?.length)}
+		<p class="mt-4 text-xs text-muted-foreground">
+			Page sources are matched by URL. Other GitHub links come from the scanned pages. Check the repository license before reusing content.
+		</p>
+	{/if}
+
 	<div class="mt-4 overflow-x-auto">
 		<table class="block w-full border-b border-border text-left text-sm sm:table">
 			<thead class="max-sm:sr-only border-b border-border text-[11px] font-semibold text-muted-foreground">
@@ -114,6 +120,21 @@
 								{@render pageLink(page.url)}
 							</div>
 							<div class="mt-0.5 font-mono text-[11px] text-muted-foreground">{page.url === report.harnessAudit.priorityPageUrl ? 'Used for priority' : page.source}</div>
+							{#if page.githubPageSource}
+								<a
+									href={page.githubPageSource}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="mt-1 inline-flex items-center gap-1 text-xs underline underline-offset-4"
+								>
+									Page source on GitHub <ExternalLink size={12} aria-hidden="true" />
+								</a>
+							{/if}
+							{#each page.githubSources ?? [] as source (source)}
+								<div class="mt-1 max-w-sm wrap-anywhere font-mono text-xs text-muted-foreground">
+									{@render pageLink(source)}
+								</div>
+							{/each}
 						</td>
 						<td class="align-top sm:py-3 sm:pr-4">
 							<span class={`font-mono text-xs font-semibold whitespace-nowrap ${orderingTextClass(page.ordering)}`}>

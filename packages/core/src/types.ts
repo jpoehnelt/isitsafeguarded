@@ -84,6 +84,8 @@ export type PageOrdering =
 	| 'claude-only';
 
 export interface PageHarnessAudit {
+	readonly githubPageSource?: string;
+	readonly githubSources?: ReadonlyArray<string>;
 	readonly url: string;
 	readonly title: string;
 	readonly source: 'homepage' | 'docs' | 'llms-txt';

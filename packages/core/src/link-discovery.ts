@@ -69,8 +69,7 @@ function hasStaticExtension(pathname: string): boolean {
 	return STATIC_EXTENSIONS.has(ext);
 }
 
-function normalizeUrlForDedup(url: URL): string {
-	url.hash = '';
+export function normalizeUrlForDedup(url: URL): string {
 	const normalizedPath =
 		url.pathname.length > 1 && url.pathname.endsWith('/')
 			? url.pathname.slice(0, -1)
@@ -115,6 +114,8 @@ function scoreCandidate(url: URL, anchorText: string): number {
 export interface DiscoverCandidateUrlsInput {
 	readonly baseUrl: URL;
 	readonly html: string;
+	readonly llmsUrl?: URL;
+	readonly excludedUrls?: readonly string[];
 	readonly llmsTxt?: string | null;
 	readonly maxPages: number;
 	readonly allowDocsSubdomain: boolean;
@@ -126,7 +127,9 @@ interface ScoredCandidate {
 	readonly pathLength: number;
 }
 
-function extractMarkdownLinks(markdown: string): ReadonlyArray<{ href: string; text: string }> {
+export function extractMarkdownLinks(
+	markdown: string
+): ReadonlyArray<{ href: string; text: string }> {
 	const results: Array<{ href: string; text: string }> = [];
 	const linkRegex = /\[([^\]]*)\]\(([^)\s]+)\)/g;
 	let match = linkRegex.exec(markdown);
@@ -145,10 +148,13 @@ export function discoverCandidateUrls(input: DiscoverCandidateUrlsInput): Readon
 	const budget = Math.max(0, input.maxPages - 1);
 	if (budget === 0) return [];
 
-	const baseNormalized = normalizeUrlForDedup(new URL(input.baseUrl.toString()));
+	const excluded = new Set([
+		normalizeUrlForDedup(input.baseUrl),
+		...(input.excludedUrls ?? []).map((url) => normalizeUrlForDedup(new URL(url)))
+	]);
 	const bestByUrl = new Map<string, ScoredCandidate>();
 
-	const consider = (rawHref: string, text: string) => {
+	const consider = (rawHref: string, text: string, base = input.baseUrl) => {
 		const trimmed = rawHref.trim();
 		if (
 			trimmed.length === 0 ||
@@ -161,7 +167,7 @@ export function discoverCandidateUrls(input: DiscoverCandidateUrlsInput): Readon
 		}
 		let resolved: URL;
 		try {
-			resolved = new URL(trimmed, input.baseUrl);
+			resolved = new URL(trimmed, base);
 		} catch {
 			// Skip malformed hrefs discovered on external websites.
 			return;
@@ -171,7 +177,7 @@ export function discoverCandidateUrls(input: DiscoverCandidateUrlsInput): Readon
 		if (hasStaticExtension(resolved.pathname)) return;
 
 		const normalized = normalizeUrlForDedup(resolved);
-		if (normalized === baseNormalized) return;
+		if (excluded.has(normalized)) return;
 
 		const candidateScore = scoreCandidate(resolved, text);
 		const existing = bestByUrl.get(normalized);
@@ -196,7 +202,7 @@ export function discoverCandidateUrls(input: DiscoverCandidateUrlsInput): Readon
 
 	if (input.llmsTxt && input.llmsTxt.trim().length > 0) {
 		for (const link of extractMarkdownLinks(input.llmsTxt)) {
-			consider(link.href, link.text);
+			consider(link.href, link.text, input.llmsUrl);
 		}
 	}
 

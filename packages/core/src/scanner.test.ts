@@ -264,6 +264,7 @@ describe('scanWebsite', () => {
 
 describe('harness bonus', () => {
 	it.each([
+		['Use OpenCode. Claude Code cannot run this tool.', false],
 		['OpenCode and Goose', true],
 		['Codex', true],
 		['Cursor and Windsurf', true],
@@ -345,4 +346,165 @@ describe('credit for the setup guide', () => {
 			expect(report.summary).toContain('robots.txt');
 		}
 	});
+});
+
+describe('scan coverage', () => {
+	const html = (content: string) =>
+		new Response(content, { headers: { 'content-type': 'text/html' } });
+	const run = (routes: Parameters<typeof makeTransport>[0], maxPages = 10) =>
+		Effect.runPromise(
+			scanWebsite('audit.example', {
+				transport: makeTransport(routes),
+				dnsResolve: mockDns,
+				includeProbes: false,
+				maxPages
+			})
+		);
+	it('deduplicates final URLs before counting actions and does not refetch llms.txt', async () => {
+		let requests = 0;
+		const r = await run({
+			'https://audit.example/': () =>
+				html('<a href="/llms.txt">MCP</a><a href="/docs">Docs</a><a href="/agent">Agent</a>'),
+			'https://audit.example/llms.txt': () => {
+				requests++;
+				return new Response('# Index');
+			},
+			'https://audit.example/agent': () =>
+				new Response(null, { status: 302, headers: { location: 'https://audit.example/docs' } }),
+			'https://audit.example/docs': () => html('<a href="claude://install">Add to Claude</a>')
+		});
+		expect(r.harnessAudit.claudeCtas).toHaveLength(1);
+		expect(r.harnessAudit.pages.map((p) => p.url)).toEqual(r.crawledUrls);
+		expect(requests).toBe(1);
+	});
+	it('counts llms.txt toward the cap and resolves its relative URLs from the index', async () => {
+		const routes = {
+			'https://audit.example/': () => html('<a href="/docs">Docs</a>'),
+			'https://audit.example/llms.txt': () =>
+				new Response(null, {
+					status: 302,
+					headers: { location: 'https://audit.example/guide/index.txt' }
+				}),
+			'https://audit.example/guide/index.txt': () => new Response('[MCP](./agent)'),
+			'https://audit.example/guide/agent': () => html('Claude Code'),
+			'https://audit.example/docs': () => html('Other')
+		};
+		expect((await run(routes, 2)).crawledUrls).toEqual([
+			'https://audit.example/',
+			'https://audit.example/guide/index.txt'
+		]);
+		expect((await run(routes, 3)).crawledUrls.at(-1)).toBe('https://audit.example/guide/agent');
+		expect((await run(routes, 1)).harnessAudit.pages).toHaveLength(1);
+	});
+	it('does not score the contents of a challenge as documentation', async () => {
+		const r = await run({ 'https://audit.example/': () => new Response('Codex', { status: 403 }) });
+		expect(r.harnessAudit.pages).toHaveLength(0);
+		expect(r.warnings.join(' ')).toContain('403');
+		expect(r.pillars[1]?.score).toBe(0);
+		expect(r.summary).toContain('No readable');
+	});
+	it('keeps incomplete scans visible without awarding a bonus for missing docs', async () => {
+		const r = await run({
+			'https://audit.example/': () => html('Codex <a href="/docs">Docs</a>'),
+			'https://audit.example/docs': () =>
+				new Response('challenge', { headers: { 'cf-mitigated': 'challenge' } })
+		});
+		expect(r.warnings.join(' ')).toContain('/docs');
+		expect(r.harnessAudit.pages).toHaveLength(1);
+		expect(r.score).not.toBe(1000);
+	});
+	it('recovers a transient 503 and skips challenges without retrying them', async () => {
+		let count = 0;
+		const r = await run({
+			'https://audit.example/': () =>
+				++count === 1 ? new Response('Unavailable', { status: 503 }) : html('MCP Claude Code')
+		});
+		expect(count).toBe(2);
+		expect(r.harnessAudit.status).toBe('claude-only');
+	});
+});
+
+it('recovers a timed-out docs request once within budget', async () => {
+	let calls = 0;
+	const fallback = makeTransport({
+		'https://retry.example/': () =>
+			new Response('<a href="/docs">Docs</a>', { headers: { 'content-type': 'text/html' } }),
+		'https://retry.example/docs': () => new Response('Claude Code')
+	});
+	const transport: SsrfFetchTransport = async (input, init) => {
+		if (String(input).endsWith('/docs') && ++calls === 1)
+			return new Promise<Response>((_, reject) =>
+				init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+			);
+		return fallback(input, init);
+	};
+	const report = await Effect.runPromise(
+		scanWebsite('retry.example', {
+			transport,
+			dnsResolve: mockDns,
+			includeProbes: false,
+			perRequestTimeoutMs: 65,
+			totalTimeoutMs: 3000
+		})
+	);
+	expect(calls).toBe(2);
+	expect(report.harnessAudit.pagesScanned).toBe(2);
+	expect(report.warnings).toEqual([]);
+});
+
+it('keeps the readable page when a linked page exceeds the remaining budget', async () => {
+	const fallback = makeTransport({
+		'https://partial.example/': () =>
+			new Response('Codex <a href="/docs">Docs</a>', { headers: { 'content-type': 'text/html' } })
+	});
+	const transport: SsrfFetchTransport = async (input, init) => {
+		if (String(input).endsWith('/docs'))
+			return new Promise<Response>((_, reject) =>
+				init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+			);
+		return fallback(input, init);
+	};
+	const report = await Effect.runPromise(
+		scanWebsite('partial.example', {
+			transport,
+			dnsResolve: mockDns,
+			includeProbes: false,
+			perRequestTimeoutMs: 1000,
+			totalTimeoutMs: 450
+		})
+	);
+	expect(report.crawledUrls).toEqual(['https://partial.example/']);
+	expect(report.warnings.join(' ')).toContain('/docs');
+	expect(report.score).not.toBe(1000);
+});
+
+it('scores a generic skill install ahead of linked examples while retaining Claude mentions', async () => {
+	const report = await Effect.runPromise(
+		scanWebsite('test.example', {
+			dnsResolve: mockDns,
+			includeProbes: false,
+			transport: makeTransport({
+				'https://test.example/': () =>
+					new Response('<a href="/docs/skills.md">Agent skills</a>', {
+						headers: { 'content-type': 'text/html' }
+					}),
+				'https://test.example/llms.txt': () =>
+					new Response('Run claude mcp add tools or use Codex CLI.'),
+				'https://test.example/docs/skills.md': () =>
+					new Response(
+						[
+							'npx skills add example/skills/meta/advisor',
+							"> When you use the claude.ai web app, the Advisor can't fetch skills on its own.",
+							'For instructions on installing skills in your own coding agent (Cursor, Claude Code, OpenCode, and others), refer to the README.'
+						].join('\n\n'),
+						{ headers: { 'content-type': 'text/markdown' } }
+					)
+			})
+		})
+	);
+	expect(report.harnessAudit.status).toBe('open-only');
+	expect(report.harnessAudit.priorityPageUrl).toBe('https://test.example/docs/skills.md');
+	expect(report.harnessAudit.detectedClaudePatterns).toContain('Claude.ai');
+	expect(report.checks.find((c) => c.id === 'mcp-harness-priority')?.score).toBe(25);
+	expect(report.score).toBeLessThanOrEqual(100);
 });

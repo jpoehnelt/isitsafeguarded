@@ -30,7 +30,13 @@ The two scores in `pillars` add up to `baseScore` out of 100.
 - **Bot blocking (50 points)** covers `robots.txt` (20), live requests using Anthropic user agents (20), and policy headers and files (10). When probes are skipped or inconclusive, their 20 points go to `robots.txt`.
 - **Harness neutrality (50 points)** covers setup order (25), open agent standards (15), and the absence of Claude-specific install buttons and deep links (10). The scanner checks the requested page first. A selected tab takes priority over an install action, then text order.
 
-If the scanned pages name a recognized harness such as Codex or Cursor and never mention Claude, `score` and `maxScore` both become 1,000. Standards alone don’t earn the bonus.
+The scanner counts an untargeted `npx skills add owner/repo` command as a generic setup. It records product names in compatibility examples and limitation warnings, but skips those mentions when deciding setup order.
+
+If the scanned pages name a recognized harness such as Codex or Cursor and never mention Claude, `score` and `maxScore` both become 1,000. Standards alone don’t earn the bonus. The scanner withholds the bonus if it cannot read the requested page or a selected documentation page.
+
+The page limit includes the requested page and `llms.txt`. Redirects to the same page count once. Check `warnings` for missing pages or inconclusive probes. A scan with no readable pages gets no harness points.
+
+The report links to known GitHub source files and lists documentation links found on each scanned page. Check the repository license before reusing content.
 
 ## Sharing
 

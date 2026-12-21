@@ -123,6 +123,11 @@
 			</p>
 		{/if}
 		<p class="text-sm leading-relaxed text-muted-foreground">{report.summary}</p>
+		{#if report.warnings.length}
+			<a href="#warnings-heading" class="text-xs text-warning underline underline-offset-4">
+				{report.warnings.length} scan {report.warnings.length === 1 ? 'warning' : 'warnings'}
+			</a>
+		{/if}
 		<p class="font-mono text-[11px] text-muted-foreground">
 			{report.crawledUrls.length} page{report.crawledUrls.length === 1 ? '' : 's'} · {report.durationMs}
 			ms{#if cachedAtLabel}<br />Cached {cachedAtLabel}{/if}

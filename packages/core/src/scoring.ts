@@ -15,6 +15,7 @@ export interface ScoringInput {
 	readonly headersMeta: HeadersMetaAnalysis;
 	readonly harnessAudit: HarnessAuditSummary;
 	readonly probesRequested: boolean;
+	readonly incomplete?: boolean;
 }
 
 export interface ScoringOutput {
@@ -189,7 +190,7 @@ function scoreProbes(
 				score: 0,
 				maxScore: 0,
 				summary:
-					'Live probes were inconclusive because the baseline homepage request was not reachable or already challenged.',
+					'No live probe returned a conclusive result. The robots.txt check carries the probe points.',
 				details
 			}
 		};
@@ -496,9 +497,20 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 	const probeOutcome = scoreProbes(input.probes, input.probesRequested);
 	const robotsCheck = scoreRobots(input.robots, probeOutcome.counted);
 	const headersCheck = scoreHeadersMeta(input.headersMeta, input.robots);
-	const harnessCheck = scoreHarnessPriority(input.harnessAudit);
-	const standardsCheck = scoreOpenStandards(input.harnessAudit);
-	const ctaCheck = scoreClaudePromotion(input.harnessAudit);
+	const readable = input.harnessAudit.pages.length > 0;
+	function withCoverage(check: CheckResult): CheckResult {
+		if (readable) return check;
+		return {
+			...check,
+			status: 'info',
+			score: 0,
+			summary: 'No readable pages were available to assess this check.',
+			details: []
+		};
+	}
+	const harnessCheck = withCoverage(scoreHarnessPriority(input.harnessAudit));
+	const standardsCheck = withCoverage(scoreOpenStandards(input.harnessAudit));
+	const ctaCheck = withCoverage(scoreClaudePromotion(input.harnessAudit));
 
 	const checks: ReadonlyArray<CheckResult> = [
 		robotsCheck,
@@ -520,6 +532,7 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 	// The headline bonus never changes the checks or base score.
 	const { pages } = input.harnessAudit;
 	const bonus =
+		!input.incomplete &&
 		pages.some((p) => p.openHarnessSignals.length || p.otherProprietarySignals.length) &&
 		pages.every(
 			(p) => p.mentionsClaude === false && !p.claudeSignals.length && !p.claudeCtas.length
@@ -578,9 +591,10 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 		});
 	}
 	if (
-		harnessCheck.status !== 'pass' ||
-		standardsCheck.status !== 'pass' ||
-		ctaCheck.status !== 'pass'
+		readable &&
+		(harnessCheck.status !== 'pass' ||
+			standardsCheck.status !== 'pass' ||
+			ctaCheck.status !== 'pass')
 	) {
 		remediations.push({
 			id: 'remediate-harness-neutrality',
@@ -593,12 +607,15 @@ export function computeScoreAndRemediations(input: ScoringInput): ScoringOutput 
 		});
 	}
 
-	const summary = prioritizesAlternatives
-		? [
-				bonus ? 'The scan found other tools and no mention of Claude.' : harnessCheck.summary,
-				robotsCheck.summary
-			].join(' ')
-		: [robotsCheck.summary, harnessCheck.summary].join(' ');
+	const summary =
+		input.incomplete && readable
+			? 'Some pages could not be checked. The score uses readable pages only. The bonus is withheld.'
+			: prioritizesAlternatives
+				? [
+						bonus ? 'The scan found other tools and no mention of Claude.' : harnessCheck.summary,
+						robotsCheck.summary
+					].join(' ')
+				: [robotsCheck.summary, harnessCheck.summary].join(' ');
 
 	return {
 		score: bonus ? 1000 : baseScore,

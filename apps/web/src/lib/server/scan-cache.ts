@@ -112,7 +112,7 @@ export async function buildScanCacheKey(
 	const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
 		''
 	);
-	return `scan:v3:${hex}`;
+	return `scan:v4:${hex}`;
 }
 
 function setL1Entry(key: string, record: CachedScanRecord): void {
