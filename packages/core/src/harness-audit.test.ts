@@ -343,3 +343,74 @@ it('separates known GitHub page sources from links to other documentation', () =
 	expect(audit('https://aider.chat/docs').githubPageSource).toBeUndefined();
 	expect(audit('https://docs.ollama.com/quickstart/other').githubPageSource).toBeUndefined();
 });
+
+describe('setup intent', () => {
+	function audit(content: string, contentType: 'html' | 'markdown' | 'text' = 'markdown') {
+		return auditPageHarnesses({
+			url: 'https://example.org/skills',
+			content,
+			contentType,
+			source: 'docs'
+		});
+	}
+
+	it.each([
+		[
+			'markdown',
+			"> When you use the claude.ai web app, the Advisor can't fetch skills on its own."
+		],
+		[
+			'html',
+			'<blockquote><p>When you use the <strong>claude.ai</strong> web app, the Advisor can&rsquo;t fetch skills on its own.</p></blockquote>'
+		],
+		['text', 'Claude Code does not support this transport.'],
+		['markdown', '**Claude Code** does not yet support this transport.'],
+		['markdown', 'This feature is not supported in Claude Desktop.']
+	] as const)('keeps a %s limitation as evidence without assigning priority', (type, warning) => {
+		const page = audit(warning, type);
+		expect(page.mentionsClaude).toBe(true);
+		expect(page.firstDetectedHarness).toMatch(/^Claude/);
+		expect(page.claudeSignals).toHaveLength(1);
+		expect(page.ordering).toBe('no-agent-docs');
+		expect(page.firstClaudeOffset).toBeNull();
+		expect(audit(warning + ' Use OpenCode.', type).ordering).toBe('open-only');
+	});
+
+	it('skips compatibility examples without losing a later setup for the same product', () => {
+		const examples = 'Use your own coding agent (Cursor, Claude Code, OpenCode, and others).';
+		expect(audit(examples).ordering).toBe('no-agent-docs');
+		expect(
+			audit('The CLI suits coding agents that run commands, such as Claude Code, Cursor, or Codex.')
+				.ordering
+		).toBe('no-agent-docs');
+		const text = examples + ' Install OpenCode first. Then configure Claude Code.';
+		const page = audit(text);
+		expect(page.ordering).toBe('open-first');
+		expect(page.firstClaudeOffset).toBe(text.lastIndexOf('Claude Code'));
+		expect(page.firstOpenOffset).toBe(text.lastIndexOf('OpenCode'));
+	});
+
+	it('keeps real setup instructions, buttons and tabs ahead of other options', () => {
+		const warning = 'Claude Code cannot run this plugin. ';
+		expect(audit(warning + 'Install Claude Code or OpenCode.').ordering).toBe('claude-first');
+		expect(
+			audit('Give this prompt to Claude Code, Cursor, Codex, or your favorite AI agent.').ordering
+		).toBe('claude-first');
+		expect(audit('Claude Code works with this plugin. OpenCode cannot use it.').ordering).toBe(
+			'claude-only'
+		);
+		expect(audit('npx skills add acme/tools --agent claude-code').ordering).not.toBe('open-only');
+		expect(audit('Run claude mcp add demo before npx skills add acme/tools').ordering).toBe(
+			'claude-first'
+		);
+		expect(audit('npx skills add acme/tools <button>Add to Claude</button>', 'html').ordering).toBe(
+			'claude-first'
+		);
+		expect(
+			audit(
+				'<div role="tablist"><button>Claude Code</button><button>OpenCode</button></div>npx skills add acme/tools',
+				'html'
+			).ordering
+		).toBe('claude-first');
+	});
+});

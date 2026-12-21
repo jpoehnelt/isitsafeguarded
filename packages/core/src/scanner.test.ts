@@ -264,6 +264,7 @@ describe('scanWebsite', () => {
 
 describe('harness bonus', () => {
 	it.each([
+		['Use OpenCode. Claude Code cannot run this tool.', false],
 		['OpenCode and Goose', true],
 		['Codex', true],
 		['Cursor and Windsurf', true],
@@ -475,4 +476,35 @@ it('keeps the readable page when a linked page exceeds the remaining budget', as
 	expect(report.crawledUrls).toEqual(['https://partial.example/']);
 	expect(report.warnings.join(' ')).toContain('/docs');
 	expect(report.score).not.toBe(1000);
+});
+
+it('scores a generic skill install ahead of linked examples while retaining Claude mentions', async () => {
+	const report = await Effect.runPromise(
+		scanWebsite('test.example', {
+			dnsResolve: mockDns,
+			includeProbes: false,
+			transport: makeTransport({
+				'https://test.example/': () =>
+					new Response('<a href="/docs/skills.md">Agent skills</a>', {
+						headers: { 'content-type': 'text/html' }
+					}),
+				'https://test.example/llms.txt': () =>
+					new Response('Run claude mcp add tools or use Codex CLI.'),
+				'https://test.example/docs/skills.md': () =>
+					new Response(
+						[
+							'npx skills add example/skills/meta/advisor',
+							"> When you use the claude.ai web app, the Advisor can't fetch skills on its own.",
+							'For instructions on installing skills in your own coding agent (Cursor, Claude Code, OpenCode, and others), refer to the README.'
+						].join('\n\n'),
+						{ headers: { 'content-type': 'text/markdown' } }
+					)
+			})
+		})
+	);
+	expect(report.harnessAudit.status).toBe('open-only');
+	expect(report.harnessAudit.priorityPageUrl).toBe('https://test.example/docs/skills.md');
+	expect(report.harnessAudit.detectedClaudePatterns).toContain('Claude.ai');
+	expect(report.checks.find((c) => c.id === 'mcp-harness-priority')?.score).toBe(25);
+	expect(report.score).toBeLessThanOrEqual(100);
 });

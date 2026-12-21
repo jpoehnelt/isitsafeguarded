@@ -51,29 +51,73 @@ function normalizeWhitespace(value: string): string {
 	return value.replace(/\s+/g, ' ').trim();
 }
 
+// A list illustrating a class of compatible clients does not choose one.
+// Match names only, so a parenthetical instruction ("install X first") survives.
+const CLIENT_EXAMPLES = new RegExp(
+	String.raw`\b(?:agents?|assistants?|clients?|harness(?:es)?)\b(?:\s*\(\s*(?:e\.g\.,?\s*)?|(?:\s+that\s+[^.!?;()]{1,64})?,?\s+such as\s+)` +
+		HARNESS_TAB_LABEL_REGEX.source +
+		String.raw`(?:\s*(?:,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)` +
+		HARNESS_TAB_LABEL_REGEX.source +
+		')+',
+	'gi'
+);
+
+function describesLimitation(text: string, match: RegExpExecArray): boolean {
+	const before = text.slice(Math.max(0, match.index - 80), match.index).replace(/[*_`]+$/, '');
+	const end = match.index + match[0].length;
+	const after = text.slice(end, end + 100).replace(/^[*_`]+/, '');
+	return (
+		/\b(?:not supported|not available|unsupported|unavailable|does not work|doesn['’]t work|incompatible)\s+(?:in|on|with|by)\s+$/i.test(
+			before
+		) ||
+		/^(?:\s+(?:web app|client|app|users))?(?:,\s+(?:the\s+)?[\w-]+)?\s+(?:can(?:not|['’]t)|does(?: not|n['’]t)\s+(?:yet\s+)?(?:support|work|allow)|(?:is|are)\s+(?:not supported|not available|unsupported|unavailable|incompatible|unable))\b/i.test(
+			after
+		)
+	);
+}
+
+// The report's first mention and bonus use all evidence. A product can be
+// mentioned in a warning first and still have setup instructions later.
+function productSetupOffset(text: string, pattern: RegExp): number | null {
+	const occurrences = new RegExp(pattern.source, pattern.flags + 'g');
+	let match;
+	while ((match = occurrences.exec(text)) !== null) {
+		if (!describesLimitation(text, match)) return match.index;
+	}
+	return null;
+}
+
 function findMatchingPatterns(
 	text: string,
-	definitions: ReadonlyArray<PatternDefinition>
+	definitions: ReadonlyArray<PatternDefinition>,
+	orderingText?: string
 ): {
+	readonly setupOffset: number | null;
 	readonly labels: ReadonlyArray<string>;
 	readonly earliestOffset: number | null;
 	readonly earliestLabel: string | null;
 } {
 	const labels: Array<string> = [];
 	let earliest: number | null = null;
+	let setupOffset: number | null = null;
 	let earliestLabel: string | null = null;
 
 	for (const def of definitions) {
 		const match = def.regex.exec(text);
 		if (match === null) continue;
 		labels.push(def.label);
+		const offset =
+			def.category === 'product' && orderingText !== undefined
+				? productSetupOffset(orderingText, def.regex)
+				: match.index;
+		if (offset !== null && (setupOffset === null || offset < setupOffset)) setupOffset = offset;
 		if (earliest === null || match.index < earliest) {
 			earliest = match.index;
 			earliestLabel = def.label;
 		}
 	}
 
-	return { labels, earliestOffset: earliest, earliestLabel };
+	return { labels, setupOffset, earliestOffset: earliest, earliestLabel };
 }
 
 const CLAUDE_CODE_SIGNAL_LABELS = new Set([
@@ -300,8 +344,10 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		text = normalizeWhitespace(input.content);
 	}
 
-	const claudeMatch = findMatchingPatterns(text, CLAUDE_PATTERNS);
-	const openHarnessMatch = findMatchingPatterns(text, OPEN_HARNESS_DEFINITIONS);
+	// Preserve offsets in the normalized text even when ignoring examples.
+	const orderingText = text.replace(CLIENT_EXAMPLES, (list) => ' '.repeat(list.length));
+	const claudeMatch = findMatchingPatterns(text, CLAUDE_PATTERNS, orderingText);
+	const openHarnessMatch = findMatchingPatterns(text, OPEN_HARNESS_DEFINITIONS, orderingText);
 	const openStandardMatch = findMatchingPatterns(text, OPEN_STANDARD_PATTERNS);
 	const openOrderingStandards = OPEN_STANDARD_PATTERNS.filter((def) =>
 		OPEN_ORDERING_STANDARD_IDS.has(def.id)
@@ -309,11 +355,21 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 	const openOrderingStandardMatch = findMatchingPatterns(text, openOrderingStandards);
 	const proprietaryMatch = findMatchingPatterns(text, PROPRIETARY_NON_CLAUDE_HARNESSES);
 
+	// An unqualified skills install lets the user choose their agent. Do not
+	// infer neutrality for commands with flags such as "--agent claude-code".
+	const skillInstall =
+		/\bnpx\s+skills(?:@latest)?\s+add\s+[\w.-]+\/[\w./-]+(?=\s|`|$)(?!\s+-)/i.exec(text)?.index;
+
 	const combinedOpenOffsets = [
-		openHarnessMatch.earliestOffset,
-		openOrderingStandardMatch.earliestOffset
+		openHarnessMatch.setupOffset,
+		openOrderingStandardMatch.earliestOffset,
+		skillInstall ?? null
 	].filter((offset): offset is number => offset !== null);
 	const firstOpenOffset = combinedOpenOffsets.length > 0 ? Math.min(...combinedOpenOffsets) : null;
+
+	const skillFirst =
+		skillInstall === firstOpenOffset &&
+		(claudeMatch.setupOffset === null || skillInstall < claudeMatch.setupOffset);
 
 	const defaultTabHarness = tabGroups[0]?.activeItem ?? tabGroups[0]?.firstItem ?? null;
 	const tab = tabPreference(defaultTabHarness ?? '');
@@ -321,18 +377,18 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		tabGroups.length > 0 ||
 		install !== undefined ||
 		AGENT_CONTEXT_REGEX.test(text) ||
+		skillInstall !== undefined ||
 		openHarnessMatch.labels.length > 0 ||
 		claudeMatch.labels.length > 0 ||
 		claudeCtas.length > 0 ||
 		openOrderingStandardMatch.labels.length > 0;
 
 	const hasOpenSignals =
-		openHarnessMatch.labels.length > 0 ||
-		openOrderingStandardMatch.labels.length > 0 ||
+		firstOpenOffset !== null ||
 		tabGroups.some((group) => group.hasOpenAlternative) ||
 		install === 'open';
 	const hasClaudeSignals =
-		claudeMatch.labels.length > 0 ||
+		claudeMatch.setupOffset !== null ||
 		claudeCtas.length > 0 ||
 		tabGroups.some((group) => group.items.some((label) => CLAUDE_LABEL_REGEX.test(label)));
 
@@ -340,7 +396,7 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		hasAgentOrMcpContext,
 		hasClaudeSignals,
 		hasOpenSignals,
-		firstClaudeOffset: claudeMatch.earliestOffset,
+		firstClaudeOffset: claudeMatch.setupOffset,
 		firstOpenOffset,
 		preference: tab ?? install
 	});
@@ -365,12 +421,18 @@ export function auditPageHarnesses(input: AuditPageInput): PageHarnessAudit {
 		otherProprietarySignals: proprietaryMatch.labels,
 		claudeCtas,
 		tabGroups,
-		firstClaudeOffset: claudeMatch.earliestOffset,
+		firstClaudeOffset: claudeMatch.setupOffset,
 		firstOpenOffset,
 		firstDetectedHarness,
 		defaultTabHarness,
 		orderingSignal:
-			ordering === 'no-agent-docs' ? undefined : tab ? 'tab' : install ? 'install' : 'text',
+			ordering === 'no-agent-docs'
+				? undefined
+				: tab
+					? 'tab'
+					: install || skillFirst
+						? 'install'
+						: 'text',
 		ordering
 	};
 }
